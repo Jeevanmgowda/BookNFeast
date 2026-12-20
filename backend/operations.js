@@ -20,6 +20,7 @@ async function state({ user, db }) {
   const since = add(today(), -WINDOW)
   data.since = since
   await read('menuItems', guest ? { available: true } : {})
+  if (guest) await read('orders', { owner: user.id })
   if (role !== 'service') await read('bookings', guest ? { owner: user.id } : { checkIn: { $gte: since } })
   if (!guest) {
     await read('tables')

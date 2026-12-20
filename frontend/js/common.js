@@ -212,7 +212,7 @@ function settings() {
       'Password',
       `<form id="password" class="stack">${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}${field('New password', 'password', '', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<small class="muted">10 to 72 characters. Saving signs you out on your other devices.</small><button class="btn btn-primary">Save password</button></form>`,
     ) +
-    card('Devices', `<p class="muted">Each sign-in lasts 8 hours. Left an account open on another device? Sign it out here.</p>${btn('Sign out other devices', 'sessions')}`) +
+    card('Devices', `<p class="muted">Sign-ins last 8 hours.</p>${btn('Sign out other devices', 'sessions')}`) +
     (manager() ? card('Staff accounts', `<p class="muted">Rename staff, reset their passwords, or switch accounts off.</p>${btn('Open Staff', 'nav', 'mini', 'staff')}`) : '') +
     '</div>'
   )
@@ -296,6 +296,7 @@ function stay(b, asRow = false) {
 function receipt(id) {
   const b = (state.bookings || []).find((x) => x.id === id)
   const o = !b && (state.orders || []).find((x) => x.id === id)
+  if (!b && !o) throw Error('That record is no longer loaded. Refresh and try again.')
   const head = (title, when) =>
     `<div class="receipt-head"><img src="/assets/booknfeast-logo.svg" alt=""><div><strong>BookNFeast</strong><small>${title} · ${esc(id.slice(0, 8))}</small><small>${esc(when)}</small></div></div>`
   let body
@@ -308,17 +309,14 @@ function receipt(id) {
       (b.tableNumber ? line('Dinner', 'Table ' + esc(b.tableNumber) + ' at ' + esc(b.time)) : '') +
       (b.party ? line('Guests', esc(b.party)) : '') +
       line('Status', esc(b.status)) +
-      line('<b>Room total</b>', '<b>' + money(b.amount) + '</b>') +
-      '<small>Dinner reservations exclude food charges, which are billed at the table.</small>'
+      line(b.roomNumber ? '<b>Room total</b>' : '<b>Booking charge</b>', '<b>' + money(b.amount) + '</b>') +
+      (b.tableNumber ? '<small>Food is billed separately at the table.</small>' : '')
   } else {
-    const subtotal = o.subtotal ?? o.items.reduce((a, i) => a + i.qty * i.price, 0)
     body =
-      head('Restaurant bill', (o.completedAt || o.createdAt).slice(0, 16).replace('T', ' ')) +
-      line('Table', esc(o.tableNumber)) +
-      o.items.map((i) => line(esc(i.name) + ' × ' + i.qty, money(i.price * i.qty))).join('') +
-      line('Subtotal', money(subtotal)) +
-      line('Tax', money(o.tax ?? o.total - subtotal)) +
-      line('<b>Total</b>', '<b>' + money(o.total) + '</b>')
+      head(o.status === 'completed' ? 'Restaurant bill' : 'Order (not yet paid)', (o.completedAt || o.createdAt).slice(0, 16).replace('T', ' ')) +
+      line('Served to', servedTo(o)) +
+      orderLines(o) +
+      line('Status', o.status === 'completed' ? 'Paid' : 'Unpaid')
   }
   dialog('Receipt', `<div class="receipt">${body}</div><div class="flex no-print">${btn('Print', 'print-now', 'primary')}${btn('Close', 'close')}</div>`)
 }
@@ -332,7 +330,7 @@ function bookings() {
       lookup +
       select('Status', 'status', [
         ['', 'All'],
-        ...['confirmed', 'checked-in', 'checked-out', 'cancelled', 'seated'].map((k) => [k, k]),
+        ...['confirmed', 'checked-in', 'checked-out', 'cancelled', 'seated', 'completed'].map((k) => [k, k]),
       ]) +
       '</div>' +
       recordTable(
@@ -498,9 +496,26 @@ function setStep(n) {
   const el = $('.steps')
   if (el) el.outerHTML = steps(n)
 }
+// Dishes, then subtotal, GST and total: the same lines on reviews and receipts.
+const orderLines = (o) =>
+  o.items
+    ? o.items.map((i) => line(esc(i.name) + ' × ' + i.qty, money(i.price * i.qty))).join('') +
+      line('Subtotal', money(o.subtotal ?? o.items.reduce((a, i) => a + i.qty * i.price, 0))) +
+      line('GST 5%', money(o.tax ?? o.total - o.subtotal)) +
+      line('<b>Total</b>', '<b>' + money(o.total) + '</b>')
+    : o.total != null
+      ? line('<b>Total</b>', '<b>' + money(o.total) + '</b>')
+      : ''
+const servedTo = (o) => (o.roomNumber ? 'Room ' + esc(o.roomNumber) + ' · room service' : 'Table ' + esc(o.tableNumber) + (o.owner && o.time ? ' · pre-order for ' + esc(o.time) : ''))
+// Sections animate in only when the page changes, not on every redraw (refresh, basket +/−).
+function entering(name) {
+  app.classList.toggle('enter', app.dataset.page !== name)
+  app.dataset.page = name
+}
 const summaryOf = (d) =>
   Object.entries(d)
-    .filter(([key, v]) => !['id', 'tableId', 'roomId', 'kind', 'items'].includes(key) && v != null)
+    // Internal ids and the bill lines are shown elsewhere (orderLines), not as raw fields.
+    .filter(([key, v]) => !['id', 'tableId', 'roomId', 'kind', 'items', 'bookingId', 'reservationId', 'subtotal', 'tax', 'total'].includes(key) && v != null)
     .map(([key, v]) =>
       line(
         esc(key.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())),
@@ -513,7 +528,7 @@ function confirmation(r) {
     steps(4) +
     `<section class="card receipt booking-done"><div class="done-mark" aria-hidden="true">✓</div><h2 class="card-title">Reservation confirmed</h2>
     <p>Booking reference <strong>${esc(r.id.slice(0, 8).toUpperCase())}</strong> · ${esc(r.kind === 'both' ? 'Room + dinner' : r.kind === 'room' ? 'Room' : 'Dinner')}</p>
-    <div>${summaryOf(r.data)}</div><small>Saved to your account. Changes and cancellations are in My reservations.</small>
+    <div>${summaryOf(r.data)}</div><small>Change or cancel it in My reservations.</small>
     <div class="flex">${btn('View my reservations', 'nav', 'primary', 'bookings')}${btn('Print confirmation', 'print-now')}</div></section>`
   )
 }
@@ -618,7 +633,7 @@ function orders() {
     .map((m) => [m.id, m.name + ' · ' + money(m.price)])
   const order = (o) =>
     line(
-      `<b>Table ${esc(o.tableNumber)} · ${money(o.total)}</b><small>${o.items.map((i) => esc(i.name) + ' × ' + i.qty).join(', ')}</small>`,
+      `<b>${servedTo(o)} · ${money(o.total)}</b><small>${o.owner ? 'Guest order · ' : ''}${o.items.map((i) => esc(i.name) + ' × ' + i.qty).join(', ')}</small>`,
       o.status === 'active' ? btn('Settle bill', 'complete', 'primary mini', o.id) : tag(o.status) + btn('Receipt', 'receipt', 'mini', o.id),
     )
   return (
@@ -635,7 +650,7 @@ function orders() {
         order,
       ),
     ) +
-    card('Recent bills', list(state.orders.filter((o) => o.status === 'completed').slice(0, 10), order))
+    card('Recent bills', list(state.orders.filter((o) => o.status === 'completed').sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt))).slice(0, 10), order))
   )
 }
 function reports() {
@@ -645,7 +660,7 @@ function reports() {
     chart(r) +
     card(
       'Seven-day outlook',
-      `<p class="muted">Four comparable weekdays · Estimates need sufficient history. Sales forecasts pause if last week was more accurate.</p>
+      `<p class="muted">Based on the last four matching weekdays.</p>
     <div class="scroll"><table><tr><th>Date</th><th>Booked</th><th>Expected rooms</th><th>Hotel</th><th>Dining</th><th>Total</th><th>Suggested special</th></tr>
     ${r.forecast.map((f) => `<tr><td>${fmt(f.date)}</td><td>${f.booked}</td><td>${f.expected ?? 'Pending'}</td><td>${money(f.hotel)}</td><td>${money(f.food)}</td><td>${money(f.food == null || f.hotel == null ? null : f.hotel + f.food)}</td><td>${esc(f.dishes[0]?.name || 'Pending')}</td></tr>`).join('')}</table></div>
     <small>${r.error ? 'Average daily error: ' + money(r.error.model) + ' · Prior weekday baseline: ' + money(r.error.prior) : 'Collect more completed sales to measure forecast accuracy.'}</small>`,
@@ -704,9 +719,9 @@ async function draft(input) {
   const summary = summaryOf(d)
   setStep(3)
   dialog(
-    'Review · ' + k,
-    `<div>${summary}${(d.items || []).map((i) => line(esc(i.name) + ' × ' + i.qty, money(i.price * i.qty))).join('')}</div>
-  <small>No changes until approval. Dinner reservations exclude food charges.</small><div class="flex">${btn('Approve & confirm', 'confirm', 'primary')}${btn('Back to edit', 'close')}</div>`,
+    'Review · ' + (k === 'guest-order' ? 'food order' : k),
+    `<div>${summary}${orderLines(d)}</div>
+  <small>No changes until approval.${['room', 'dinner', 'both'].includes(k) ? ' Dinner reservations exclude food charges, which are billed at the table.' : ''}</small><div class="flex">${btn('Approve & confirm', 'confirm', 'primary')}${btn('Back to edit', 'close')}</div>`,
   )
 }
 function chat() {
@@ -922,6 +937,8 @@ async function action(k, v) {
       modal.close()
       filters = {}
       cart = []
+      // basket only exists on the guest site, where guest-order reviews come from.
+      if (review.kind === 'guest-order') basket = {}
       notice('Confirmed · ' + review.id.slice(0, 8))
       // Guests see a confirmation page with the reference; staff go to the bookings list.
       if (guest() && ['room', 'dinner', 'both'].includes(review.kind)) {

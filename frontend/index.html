@@ -15,21 +15,24 @@
   <link rel="stylesheet" href="/css/theme-widget.css" />
   <link rel="stylesheet" href="/css/guest-landing.css" />
   <link rel="stylesheet" href="/css/mobile.css" />
+  <link rel="stylesheet" href="/css/motion.css" />
   <script src="/js/themes.js"></script>
   <script defer src="/js/theme-widget.js"></script>
 </head>
 <body class="guest-site">
+  <div class="splash" aria-hidden="true"><img src="/assets/booknfeast-logo.svg" alt=""><span>BookNFeast</span></div>
   <a class="skip-link" href="#page-content">Skip to content</a>
   <header class="site-header">
     <a class="site-brand" href="/" aria-label="BookNFeast home">
       <img class="brand-logo" src="/assets/booknfeast-logo.svg" alt="" />
       <span class="brand-name">BookNFeast</span>
     </a>
-    <button type="button" class="nav-toggle" id="nav-toggle" data-act="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span></span></button>
+    <button type="button" class="nav-toggle" id="nav-toggle" data-act="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation"><span></span></button>
     <nav class="site-nav" id="site-nav" aria-label="Main">
       <button type="button" class="text-link" data-act="nav" data-value="home">Home</button>
+      <button type="button" class="text-link" data-act="jump" data-value="dining">Menu</button>
+      <button type="button" class="text-link" data-act="nav" data-value="order">Order food</button>
       <button type="button" class="text-link" data-act="jump" data-value="rooms">Rooms</button>
-      <button type="button" class="text-link" data-act="jump" data-value="dining">Dining</button>
       <button type="button" class="text-link" data-act="jump" data-value="faq">FAQ</button>
       <button type="button" class="text-link" data-act="nav" data-value="book">Book</button>
       <button type="button" class="text-link" data-act="nav" data-value="bookings">My reservations</button>

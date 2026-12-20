@@ -1,0 +1,68 @@
+/* Opening logo: shows for about a second, then fades away. It never takes clicks. */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: var(--bg-base);
+  pointer-events: none;
+  animation: splash-out 0.45s ease 1s forwards;
+}
+.splash img {
+  width: 96px;
+  height: 96px;
+  animation: logo-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1.2) both;
+}
+.splash span {
+  margin-top: 104px;
+  position: absolute;
+  font: 700 22px var(--font-heading, serif);
+  color: var(--text-primary);
+  animation: rise 0.5s ease 0.45s both;
+}
+@keyframes logo-in {
+  0% { opacity: 0; transform: scale(0.4) rotate(-12deg); }
+  60% { opacity: 1; transform: scale(1.08) rotate(3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes splash-out {
+  to { opacity: 0; visibility: hidden; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Page sections and cards rise in, a little after each other. */
+#page-content.enter > .stack > *,
+#page-content.enter > * {
+  animation: rise 0.4s ease both;
+}
+#page-content.enter > .stack > :nth-child(2) { animation-delay: 0.05s; }
+#page-content.enter > .stack > :nth-child(3) { animation-delay: 0.1s; }
+#page-content.enter > .stack > :nth-child(4) { animation-delay: 0.15s; }
+#page-content.enter > .stack > :nth-child(n + 5) { animation-delay: 0.2s; }
+
+/* Dialogs pop open; cards and buttons respond to the pointer. */
+dialog[open] { animation: pop 0.22s ease both; }
+.card,
+.room-card,
+.landing-dish,
+.order-row .dish-photo {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.room-card:hover,
+.landing-dish:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+}
+.btn:active { transform: scale(0.97); }
+.site-brand .brand-logo,
+.brand-mark .brand-logo { transition: transform 0.4s ease; }
+.site-brand:hover .brand-logo,
+.brand-mark:hover .brand-logo { transform: rotate(-8deg) scale(1.06); }
