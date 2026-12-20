@@ -95,7 +95,7 @@ function setupChecklist() {
           ),
         )
         .join('') +
-      `<div class="flex">${btn('Add standard catalog', 'starter', 'mini')}<small class="muted">15 rooms, 20 tables, 28 dishes, 10 guests and 10 staff. Skips what you already have.</small></div>`,
+      `<div class="flex">${btn('Add standard catalog', 'starter', 'mini')}<small class="muted">15 rooms, 20 tables, 40 dishes, 10 guests and 10 staff. Skips what you already have.</small></div>`,
     'setup-checklist',
   )
 }

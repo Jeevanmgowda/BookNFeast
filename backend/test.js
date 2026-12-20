@@ -51,10 +51,14 @@ async function run() {
     if (browser) await require('./browser-test').setup(root)
     const db = await getDb()
     // Standard catalog fills only empty collections (room 900, and table 99 in the browser run, already exist).
-    assert.deepEqual((await live('catalog', { collection: 'starter' })).added, { ...(browser ? {} : { tables: 20 }), menuItems: 28, guests: 10, staff: 10 })
+    assert.deepEqual((await live('catalog', { collection: 'starter' })).added, { ...(browser ? {} : { tables: 20 }), menuItems: 40, guests: 10, staff: 10 })
     assert.deepEqual((await live('catalog', { collection: 'starter' })).added, {})
     const listed = await json('public')
-    assert.equal(listed.menu.length, 28)
+    assert.equal(listed.menu.length, 40)
+    assert.equal(listed.menu.find((m) => m.name === 'Mutton Rogan Josh').veg, false)
+    // A removed sample dish comes back on the next click; nothing else is duplicated.
+    await db.collection('menuItems').deleteOne({ name: 'Kheer' })
+    assert.deepEqual((await live('catalog', { collection: 'starter' })).added, { menuItems: 1 })
     // Starter dishes carry a verified veg flag; chicken and fish are the non-veg ones.
     assert.equal(listed.menu.find((m) => m.name === 'Butter Chicken').veg, false)
     assert.equal(listed.menu.find((m) => m.name === 'Dal Tadka').veg, true)
