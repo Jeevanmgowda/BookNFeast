@@ -295,7 +295,7 @@ Vercel builds, environment variables and reverting a release.
 3. The build installs the backend dependencies and copies Chart.js into the static scripts directory.
 4. The new deployment becomes the production URL.
 
-> **Note:** If a push to main shows no new deployment in Vercel within two minutes, open the project's Settings → Git page and confirm the repository is still connected.
+> **Note:** If a push to main shows no new deployment in Vercel within two minutes, open the project's Settings → Git page and confirm the connected repository is Jeevanmgowda/BookNFeast (not another repository).
 
 ### 9.2 Rollback
 
