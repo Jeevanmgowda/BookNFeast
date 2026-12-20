@@ -22,38 +22,67 @@ app.get(
   '/api/health',
   route(async () => ({ ok: true, service: 'booknfeast' })),
 )
-// Initialize only explicitly configured new databases, once per warm instance.
-const setup = new Map()
-app.get('/api/capabilities', (_req,res)=>{
-  res.set('Cache-Control','no-store')
-  res.json({database:!!process.env.DATABASE_URL,cloud:!!process.env.GROQ_API_KEY})
+// On Vercel, create tables and the admin user once per warm instance.
+let setup
+const ready = async () => {
+  const db = await getDb()
+  if (process.env.VERCEL && !process.env.BNF_SANDBOX) await (setup ||= initialize().catch((e) => ((setup = null), Promise.reject(e))))
+  return db
+}
+const configured = async (db) => {
+  for (const name of ['rooms', 'tables', 'menuItems']) if (!(await db.collection(name).countDocuments({}))) return false
+  return true
+}
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store')
+  next()
 })
-app.use('/api/:mode', async (req, res, next) => {
-  try {
-    const mode = req.params.mode
-    check(['demo', 'live'].includes(mode), 'Invalid mode', 404)
-    res.set('Cache-Control', 'no-store')
-    check(req.headers['x-bnf-mode'] === mode, 'Select a mode', 400)
-    req.mode = mode
-    req.db = await getDb(mode)
-    if (process.env.VERCEL && !process.env.BNF_SANDBOX) {
-      if (!setup.has(mode)) setup.set(mode, initialize(mode).catch(e=>{setup.delete(mode);throw e}))
-      await setup.get(mode)
+app.get(
+  '/api/capabilities',
+  route(async () => {
+    const database = !!process.env.DATABASE_URL
+    return { database, cloud: !!process.env.GROQ_API_KEY, setup: database && !(await configured(await ready())) }
+  }),
+)
+// Public guest-site data: room types and the available menu, nothing personal.
+app.get(
+  '/api/public',
+  route(async () => {
+    const db = await ready()
+    const rooms = await db.collection('rooms').find({}).toArray()
+    const types = {}
+    for (const r of rooms) {
+      const t = (types[r.type] ||= { type: r.type, from: r.pricePerNight, capacity: r.capacity, rooms: 0 })
+      t.from = Math.min(t.from, r.pricePerNight)
+      t.capacity = Math.max(t.capacity, r.capacity)
+      t.rooms++
     }
+    const menu = await db.collection('menuItems').find({ available: true }).toArray()
+    return {
+      rooms: Object.values(types).sort((a, b) => a.from - b.from),
+      menu: menu.map(({ name, category, price }) => ({ name, category, price })),
+    }
+  }),
+)
+// A custom header forces a CORS preflight, so other sites cannot send these requests.
+app.use('/api', async (req, res, next) => {
+  try {
+    check(req.headers['x-bnf'] === '1', 'Missing request header', 400)
+    req.db = await ready()
     next()
   } catch (e) {
     next(e)
   }
 })
 const api = express.Router()
-app.use('/api/:mode', api)
+app.use('/api', api)
 api.get(
   '/ready',
-  route(async ({ db, mode }) => {
+  route(async ({ db }) => {
     await db.command({ ping: 1 })
     const ready = await db.collection('rooms').indexExists('number_1')
     check(ready, 'Database initialization required', 503)
-    return { mode, ready }
+    return { ready }
   }),
 )
 async function userRecord(db, username, password, role) {
@@ -76,13 +105,11 @@ const {identity,state,catalog,availability}=require('./operations')
 api.post(
   '/login',
   route(async (req, res) => {
-    const { db, mode } = req,
-      { username, password, as, register } = req.body
+    const { db } = req,
+      { username, password, register } = req.body
     check(await db.collection('rooms').indexExists('number_1'), 'Run database setup first', 503)
     let u
-    if (mode === 'demo' && ['manager', 'guest', 'desk', 'service'].includes(as)) {
-      u = { role: as, username: 'Demo ' + as, id: as === 'guest' ? randomUUID() : 'demo-' + as }
-    } else if (register) u = await userRecord(db, username, password, 'guest')
+    if (register) u = await userRecord(db, username, password, 'guest')
     else {
       u = await db.collection('users').findOne({ username: clean(username).toLowerCase() })
       check(
@@ -150,7 +177,7 @@ api.post(
 )
 api.post('/catalog',route(req=>catalog(req,userRecord)))
 api.post('/availability',route(availability))
-app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown endpoint' }))
+api.use((req, res) => res.status(404).json({ error: 'Unknown endpoint' }))
 app.use((e, req, res, next) => {
   const bad = e.status && e.status < 500
   res

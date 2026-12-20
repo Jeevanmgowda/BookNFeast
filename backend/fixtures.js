@@ -1,6 +1,7 @@
 const { buildSeedRecords } = require('./seed-data')
 const { today, add } = require('./time')
-module.exports = function demo() {
+// Sample property with two months of sales history. Tests only.
+module.exports = function fixtures() {
   const data = {
     rooms: [],
     tables: [],
@@ -68,12 +69,12 @@ module.exports = function demo() {
     }
   }
   data.bookings.push({
-    id: 'cancel-demo',
+    id: 'cancel-sample',
     status: 'cancelled',
     checkIn: t,
     checkOut: add(t, 1),
     roomNumber: '101',
-    guestName: 'Demo',
+    guestName: 'Sample',
     amount: 2500,
   })
   return data

@@ -3,133 +3,38 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BookNFeast — Hotel & Restaurant Management System</title>
-  <meta name="description" content="A full-featured hotel and restaurant database management system for managing rooms, bookings, menu, orders, staff, and reports." />
-  <link rel="icon" href="../assets/booknfeast-logo.svg" />
+  <title>BookNFeast — Book your stay, feast your way</title>
+  <meta name="description" content="Book hotel rooms and dinner tables at BookNFeast." />
+  <link rel="icon" href="/assets/booknfeast-logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/platform.css" />
-  <script defer src="/js/chart.umd.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.js'"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/platform.css" />
 </head>
-<body>
-
-  <!-- Sidebar -->
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-brand">
-      <div class="brand-mark">
-        <img class="brand-logo" src="../assets/booknfeast-logo.svg" alt="BookNFeast logo" />
-      </div>
-      <div class="brand-text">
-        <span class="brand-name">BookNFeast</span>
-        <span class="brand-tagline">Management System</span>
-      </div>
-    </div>
-
-    <nav class="sidebar-nav">
-      <div class="nav-group">
-        <span class="nav-group-label">Overview</span>
-        <a href="#" class="nav-link active" data-page="home" id="nav-home">
-          <span class="nav-icon">🏠</span>
-          <span class="nav-text">Home</span>
-        </a>
-        <a href="#" class="nav-link" data-page="dashboard" id="nav-dashboard">
-          <span class="nav-icon">📊</span>
-          <span class="nav-text">Dashboard</span>
-        </a>
-      </div>
-
-      <div class="nav-group">
-        <span class="nav-group-label">Hotel</span>
-        <a href="#" class="nav-link" data-page="rooms" id="nav-rooms">
-          <span class="nav-icon">🛏️</span>
-          <span class="nav-text">Rooms</span>
-        </a>
-        <a href="#" class="nav-link" data-page="guests" id="nav-guests">
-          <span class="nav-icon">👤</span>
-          <span class="nav-text">Guests</span>
-        </a>
-        <a href="#" class="nav-link" data-page="bookings" id="nav-bookings">
-          <span class="nav-icon">📅</span>
-          <span class="nav-text">Bookings</span>
-        </a>
-      </div>
-
-      <div class="nav-group">
-        <span class="nav-group-label">Restaurant</span>
-        <a href="#" class="nav-link" data-page="menuItems" id="nav-menu">
-          <span class="nav-icon">🍽️</span>
-          <span class="nav-text">Menu</span>
-        </a>
-        <a href="#" class="nav-link" data-page="tables" id="nav-tables">
-          <span class="nav-icon">🪑</span>
-          <span class="nav-text">Tables</span>
-        </a>
-        <a href="#" class="nav-link" data-page="orders" id="nav-orders">
-          <span class="nav-icon">🧾</span>
-          <span class="nav-text">Orders</span>
-        </a>
-      </div>
-
-      <div class="nav-group">
-        <span class="nav-group-label">Management</span>
-        <a href="#" class="nav-link" data-page="staff" id="nav-staff">
-          <span class="nav-icon">👥</span>
-          <span class="nav-text">Staff</span>
-        </a>
-        <a href="#" class="nav-link" data-page="reports" id="nav-reports">
-          <span class="nav-icon">📈</span>
-          <span class="nav-text">Reports</span>
-        </a>
-      </div>
+<body class="guest-site">
+  <header class="site-header">
+    <a class="site-brand" href="/" aria-label="BookNFeast home">
+      <img class="brand-logo" src="/assets/booknfeast-logo.svg" alt="" />
+      <span class="brand-name">BookNFeast</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <button type="button" class="text-link" data-act="nav" data-value="home">Home</button>
+      <button type="button" class="text-link" data-act="nav" data-value="book">Book</button>
+      <button type="button" class="text-link" data-act="nav" data-value="bookings">My reservations</button>
     </nav>
-
-    <div class="sidebar-footer">
-      <div class="sidebar-user">
-        <div class="user-avatar">A</div>
-        <div class="user-info">
-          <span class="user-name">Admin</span>
-          <span class="user-role">Super Admin</span>
-        </div>
-      </div>
+    <div class="flex">
+      <span id="who" class="muted"></span>
+      <button class="btn btn-primary btn-sm" id="account" data-act="signin">Sign In</button>
     </div>
-  </aside>
-
-  <!-- Main Content -->
-  <main class="main-content" id="main-content">
-
-    <!-- Top Bar -->
-    <header class="topbar">
-      <div class="topbar-left">
-        <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Sidebar">☰</button>
-        <h1 class="page-title" id="page-title">Dashboard</h1>
-      </div>
-      <div class="topbar-right">
-        <div class="topbar-search">
-          <span class="topbar-search-icon">⌕</span>
-          <input id="global-search" type="search" placeholder="Search records..." aria-label="Search records" />
-          <kbd>Ctrl K</kbd>
-        </div>
-        <button class="btn btn-secondary btn-sm" id="command-btn">Command Center</button>
-        <span id="data-mode"></span><div class="topbar-time" id="topbar-time"></div>
-        <button class="btn btn-primary btn-sm" id="topbar-action">+ Add New</button>
-      </div>
-    </header>
-
-    <!-- Page Content Area -->
-    <div class="page-content" id="page-content">
-      <!-- Rendered by JS -->
-    </div>
-
+  </header>
+  <main class="site-main">
+    <div class="page-content" id="page-content"></div>
   </main>
-
+  <footer class="site-footer"><small>© BookNFeast · <a class="text-link" href="/admin/">Staff sign-in</a></small></footer>
   <dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>
   <div id="notice" class="toast-container" role="status"></div>
-  <script src="/js/cards.js"></script>
-  <script src="/js/home.js"></script>
-  <script src="/js/dashboard.js"></script>
-  <script defer src="/js/practice.bundle.js"></script>
-  <script defer src="/js/platform.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/guest.js"></script>
 </body>
 </html>

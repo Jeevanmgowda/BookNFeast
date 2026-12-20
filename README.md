@@ -2,29 +2,26 @@
 
 BookNFeast serves a hotel and restaurant from the same Express application. The staff workspace and guest portal share reservation checks. The API serves the HTML, CSS and JavaScript from the same origin. Use Node.js 22 or 24 and npm.
 
-## Try the isolated demo
+## Two sites, one server
 
-```sh
-npm run install:backend
-npm run demo
-```
+- **Guest site** at `/`: room types with prices and the menu are public. Guests create an account to search availability, book a room, a dinner table or both, and see their own reservations.
+- **Staff dashboard** at `/admin`: staff sign in with accounts the manager creates. Each role gets its own dashboard.
+  - **Manager:** revenue and occupancy charts, reports, staff, every catalog page, and a setup checklist until the property has rooms, tables and a menu.
+  - **Front desk:** today's arrivals and departures, guests in house, room calendar, check-in and check-out.
+  - **Restaurant:** table status, today's seatings, new orders and bill settlement.
+- Press **/** for Ask Feast and **Ctrl K** for the Command Center. Try “Book a room and dinner for two tomorrow at 8 pm”, “Check in room 105” or “Weekly revenue”. Every change is shown for review before it is saved.
 
-Open [the local demo](http://127.0.0.1:3100) and expand **Explore demo** in the sign-in dialog. Choose **Manager**, **Front desk**, **Service** or **Guest**. Sign out to switch roles. The first run unpacks a local Postgres server for your platform. The temporary database is discarded on shutdown. This command deliberately disables cloud calls and does not use your hosted database. The live login and registration forms require the configured server below.
-
-- Open **Reports** for seven days of sales and a week of occupancy, revenue and dish estimates. Kitchen demand expands by day.
-- Open **Command Center → Ask Feast** or press **/** to open Ask Feast. Try “Book a room and dinner for two tomorrow at 8 pm”, “Check in room 105”, “Weekly revenue”, “Peak hours” or “Friday food demand”. Review dates, quantities, tables and prices before approving.
-- Use **Orders** to open a bill. Select a reserved seating or a walk-in. Confirming the order marks its table occupied. Settling it releases the table.
-- The guest portal displays the signed-in guest's own stays and meals. Demo guest sessions start fresh. The staff demo is shared, so enter only fictional data.
+A new database starts empty. There is no sample data outside the tests.
 
 ## Set up the persistent server
 
-1. Create a free Postgres database. On Vercel, add [Neon from the Vercel Marketplace](https://vercel.com/marketplace/neon) and connect it to the project; it sets DATABASE_URL for you. Elsewhere, any Postgres 14+ works. The app creates two schemas, booknfeast_live and booknfeast_demo, each holding one JSONB document table per collection. Reserve those names for this installation.
+1. Create a free Postgres database. On Vercel, add [Neon from the Vercel Marketplace](https://vercel.com/marketplace/neon) and connect it to the project; it sets DATABASE_URL for you. Elsewhere, any Postgres 14+ works. The app creates the schema booknfeast_live with one JSONB document table per collection. Reserve that name for this installation.
 2. Add the settings from backend/.env.example to backend/.env, retaining any legacy settings separately. The app reads DATABASE_URL. Never commit the real file. Set BNF_ADMIN_PASSWORD to a unique password of at least 12 characters for the initial admin.
-3. Run `npm run db:init` once from a trusted environment. It builds indexes, provisions admin in live and loads samples in demo only. Remove the bootstrap password from the runtime environment after initialization. Keep the database URI available to the server. Initialization does not rotate existing passwords.
-4. Run `npm start`. Open [the app](http://localhost:3000). Sign in as **admin** with the initial password. Create rooms, tables, menu items and staff accounts before inviting guests. Guests use **New guest? Create an account**.
+3. Run `npm run db:init` once from a trusted environment. It builds the tables and indexes and creates the admin account. On Vercel the first request does this automatically. Remove the bootstrap password from the runtime environment after initialization. Keep the database URI available to the server. Initialization does not rotate existing passwords.
+4. Run `npm start`. Open [the staff dashboard](http://localhost:3000/admin/) and sign in as **admin** with the initial password. Follow the setup checklist: add rooms, tables, menu items and front desk or restaurant accounts. Then share [the guest site](http://localhost:3000/) with guests.
 5. For a hosted instance, configure the same server variables and HTTPS. The Node process and static files must share an origin. Do not serve frontend/index.html directly. Use the root build and start scripts. Run initialization outside the request handler.
 
-The health route GET /api/health only reports that the process is up. For a database check, send GET /api/live/ready with X-BNF-Mode set to live, or GET /api/demo/ready with X-BNF-Mode set to demo. Both check database connectivity and the room index. Live failures never activate demo data.
+The health route GET /api/health only reports that the process is up. GET /api/capabilities reports whether a database is configured and whether setup is still needed. Every other API call needs the header `X-BNF: 1`, which blocks cross-site requests.
 
 ## Cloud and reporting
 
@@ -43,15 +40,15 @@ npm test
 npm run test:browser
 ```
 
-These scripts start a throwaway local Postgres and do not call real cloud AI. Browser tests use installed Edge by default. Set BROWSER_CHANNEL=chrome for installed Chrome. Screenshots land under the system temporary directory. Tests cover approval conflicts, repeated confirmations, mode isolation, sign-in, capacity, repricing, check-in, checkout, orders, assistant fallback and mobile booking.
+These scripts start a throwaway local Postgres and do not call real cloud AI. Browser tests use installed Edge by default. Set BROWSER_CHANNEL=chrome for installed Chrome. Screenshots land under the system temporary directory. Tests cover approval conflicts, repeated confirmations, the setup checklist, the public listing, role permissions, sign-in, capacity, repricing, check-in, checkout, orders, assistant fallback, each staff dashboard and mobile booking on the guest site.
 
-Before public release, check backups and restore procedures, database plan limits, staff roles, provider quotas and request limits. The public demo roles share a writable sandbox. Restrict public demo access at deployment if needed. Review the existing legacy data separately before importing anything. Roll back by switching the app deployment and retaining both databases for reconciliation. Never replay uncertain confirmations with a new request ID.
+Before public release, check backups and restore procedures, database plan limits, staff roles, provider quotas and request limits. Review the existing legacy data separately before importing anything. Roll back by switching the app deployment and retaining both databases for reconciliation. Never replay uncertain confirmations with a new request ID.
 
-The deployed design uses frontend/css/style.css, home.js and dashboard.js. The original cards are in cards.js. Platform.js connects the screens to the API, and platform.css extends the original styles for new flows. The backend install step copies Chart.js into the static scripts directory.
+The guest site is frontend/index.html with js/guest.js. The staff dashboard is frontend/admin/index.html with js/admin.js, dashboard.js and cards.js. Both share js/common.js for the API, forms and booking flow. platform.css extends style.css for the newer screens. The backend install step copies Chart.js into the static scripts directory.
 
 ## Database reference
 
-[database/queries.sql](database/queries.sql) has SQL joins and reports (bookings with guests and rooms, revenue by month, top dishes) that run directly against the live or demo schema.
+[database/queries.sql](database/queries.sql) has SQL joins and reports (bookings with guests and rooms, revenue by month, top dishes) that run directly against the booknfeast_live schema.
 
 ## Contributing conventions
 
