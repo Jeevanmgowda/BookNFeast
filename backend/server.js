@@ -294,6 +294,12 @@ api.post('/catalog/delete', route(remove))
 api.post('/history', route(history))
 api.use((req, res) => res.status(404).json({ error: 'Unknown endpoint' }))
 app.use((e, req, res, next) => {
+  // Body-parser failures carry a type and a 4xx status. They are the caller's
+  // mistake, not a database outage, so answer with a message that says so.
+  if (e.type === 'entity.parse.failed')
+    return res.status(400).json({ error: 'Send valid JSON in the request body.' })
+  if (e.type === 'entity.too.large')
+    return res.status(413).json({ error: 'Request body is too large.' })
   const bad = e.status && e.status < 500
   if (!bad && e.code !== 11000) console.error(req.method, req.path, e)
   res

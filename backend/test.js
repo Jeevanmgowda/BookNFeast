@@ -88,6 +88,14 @@ async function run() {
     const head = (await fetch(root + '/api/health')).headers
     assert.equal(head.get('x-powered-by'), null)
     assert.match(head.get('permissions-policy'), /camera=\(\)/)
+    // A malformed JSON body is the caller's error (400), not a database outage (503).
+    const broken = await fetch(root + '/api/login', {
+      method: 'POST',
+      headers: { 'x-bnf': '1', 'Content-Type': 'application/json' },
+      body: '{not json',
+    })
+    assert.equal(broken.status, 400)
+    assert.match((await broken.json()).error, /valid JSON/)
     // Staff accounts: reset, deactivate, own password change and sign-out everywhere.
     await live('catalog', { collection: 'staff', username: 'temp', password: 'local-only-temp1', role: 'desk' })
     const tempId = (await live('state')).staff.find((x) => x.name === 'temp').userId
