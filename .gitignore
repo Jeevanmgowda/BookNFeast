@@ -1,5 +1,7 @@
 # Node
 node_modules/
+/frontend/js/chart.umd.js
+/frontend/js/practice.bundle.js
 
 # Logs
 *.log
