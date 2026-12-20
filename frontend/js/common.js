@@ -626,6 +626,10 @@ function reports() {
   const r = state.report
   return (
     `<div class="stats">${metric('Hotel', money(sum(r.recent.map((x) => x.hotel))), '7 full days', true)}${metric('Restaurant', money(sum(r.recent.map((x) => x.food))), '7 full days')}${metric('Peak hour', r.peak ? r.peak + ':00' : 'Pending', 'Orders · IST')}${metric('Sales history', r.days, 'Active days in last 63')}</div>` +
+    card(
+      'Download reports',
+      `<p class="muted">CSV files open in Excel, Sheets or Numbers.</p><div class="flex">${btn('Bookings CSV', 'export', 'secondary mini', 'bookings')}${btn('Orders CSV', 'export', 'secondary mini', 'orders')}${btn('Revenue CSV', 'export', 'secondary mini', 'revenue')}</div>`,
+    ) +
     chart(r) +
     card(
       'Seven-day outlook',
@@ -759,6 +763,19 @@ async function action(k, v) {
       return render(v)
     case 'refresh':
       return refresh()
+    case 'export': {
+      // Manager CSV download: fetch the file, then hand it to the browser.
+      const { filename, csv } = await api('export', { kind: v })
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      return notice('Downloaded ' + filename)
+    }
     case 'sales': {
       const day = state.report.recent.find((r) => r.date === v)
       return dialog(

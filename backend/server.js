@@ -136,6 +136,7 @@ const cookie = (req) =>
     .find((x) => x.startsWith('bnf='))
     ?.slice(4) || ''
 const { identity, state, catalog, availability, edit, remove, history } = require('./operations')
+const { exportReport } = require('./export')
 // Vercel sets x-vercel-forwarded-for itself; elsewhere a client could fake that header, so use the socket.
 const address = (req) => String((process.env.VERCEL && req.headers['x-vercel-forwarded-for']) || req.socket.remoteAddress || '').split(',')[0].trim()
 // Counters in 15-minute windows, stored in loginAttempts under a key such as "name|address".
@@ -300,6 +301,7 @@ api.post('/availability',route(availability))
 api.post('/catalog/edit', route(edit))
 api.post('/catalog/delete', route(remove))
 api.post('/history', route(history))
+api.post('/export', route(exportReport))
 api.use((req, res) => res.status(404).json({ error: 'Unknown endpoint' }))
 app.use((e, req, res, next) => {
   // Body-parser failures carry a type and a 4xx status. They are the caller's

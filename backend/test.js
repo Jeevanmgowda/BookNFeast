@@ -384,6 +384,26 @@ async function run() {
     assert.ok(log.some((x) => x.kind === 'delete rooms' && x.actorName === 'admin'))
     assert.ok(log.some((x) => x.kind === 'order' && x.actorName === 'kitchen'))
     console.log('PASS catalog edit and delete rules, 90-day window, older history, activity log')
+    // Manager CSV exports: bookings, orders and revenue; staff and guests are refused.
+    {
+      const bookingsCsv = await live('export', { kind: 'bookings' })
+      assert.match(bookingsCsv.filename, /^bookings-\d{4}-\d\d-\d\d\.csv$/)
+      assert.ok(bookingsCsv.rows > 0)
+      assert.match(bookingsCsv.csv.split('\n')[0], /^Booking ID,Guest,Room,Table,Check in,Check out,Time,Party,Amount,Status$/)
+      const ordersCsv = await live('export', { kind: 'orders' })
+      assert.match(ordersCsv.csv.split('\n')[0], /^Order ID,Table,Room,Items,Subtotal,Tax,Total,Status,Created,Completed$/)
+      const revenueCsv = await live('export', { kind: 'revenue' })
+      assert.match(revenueCsv.csv.split('\n')[0], /^Date,Hotel,Dining,Total$/)
+      assert.ok(revenueCsv.rows > 0)
+      await live('export', { kind: 'constructor' }, 400)
+      await staff('export', { kind: 'bookings' }, 403)
+      await guest('export', { kind: 'bookings' }, 403)
+      // A guest name that looks like a spreadsheet formula is neutralised.
+      const { toCsv } = require('./export')
+      assert.equal(toCsv([{ label: 'Guest', value: (r) => r.name }], [{ name: '=1+1' }]), "Guest\n'=1+1")
+      assert.equal(toCsv([{ label: 'Guest', value: (r) => r.name }], [{ name: 'A, "B"' }]), 'Guest\n"A, ""B"""')
+    }
+    console.log('PASS manager CSV exports and formula-injection guard')
     if (browser) await require('./browser-test').full(root)
   } finally {
     await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
