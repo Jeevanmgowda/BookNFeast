@@ -83,6 +83,13 @@ async function prepare(db, user, p, s) {
   }
   if (['room', 'both', 'dinner'].includes(kind)) {
     check(hotel || user.role === 'guest' || (kind === 'dinner' && food), 'Access denied', 403)
+    // Bookings need no payment, so one guest account cannot hold more than a few at once.
+    if (user.role === 'guest')
+      check(
+        (await db.collection('bookings').countDocuments({ owner: user.id, status: { $in: ['confirmed', 'checked-in'] } }, { session: s })) < 3,
+        'You can hold up to 3 open reservations. Contact the front desk to change one.',
+        409,
+      )
     const { rooms, dining, nights } = await options(db, p, s)
     const room = rooms.find((r) => r.id === p.roomId),
       table = dining.find((t) => t.id === p.tableId && t.time === p.time)
@@ -190,6 +197,8 @@ async function save(db, user, draft, s) {
   if (slots) {
     // Compete with maintenance changes on the same room document.
     if (data.roomId) await update('rooms', { id: data.roomId, status: 'available' }, { lastBooking: id })
+    // Same for tables: this row lock orders the booking against a switch into maintenance.
+    if (data.tableId) await update('tables', { id: data.tableId, status: { $ne: 'maintenance' } }, { lastBooking: id })
     await db.collection('claims').insertMany(
       slots.map((slot) => ({ slot, bookingId: id })),
       { session: s },
