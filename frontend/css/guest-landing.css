@@ -93,6 +93,18 @@
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
 }
+.landing-room {
+  overflow: hidden;
+  padding-top: 0;
+}
+.landing-room img {
+  display: block;
+  width: calc(100% + 40px);
+  margin: 0 -20px 16px;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--bg-card-hover);
+}
 .landing-room h3 {
   margin: 0 0 6px;
 }
@@ -144,11 +156,12 @@
   flex: 1;
   min-width: 0;
 }
-.landing-dish img {
-  width: 56px;
-  height: 56px;
+.dish-photo {
+  flex: none;
+  width: 64px;
+  height: 64px;
   border-radius: 12px;
-  object-fit: cover;
+  background: var(--bg-card-hover) center / cover;
 }
 .landing-dish h3 {
   margin: 0;

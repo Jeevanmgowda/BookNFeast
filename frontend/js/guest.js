@@ -27,7 +27,6 @@ const venue = {
     ['Do I need an account?', 'Yes, a free guest account, so you can see and change your reservations later.'],
   ],
 }
-const photo = (name) => venue.gallery.find(([, alt]) => alt.toLowerCase() === String(name).toLowerCase())?.[0]
 const allowed = () => (state ? ['home', 'book', 'bookings'] : ['home'])
 function shell() {
   $('#account').textContent = state ? 'Sign Out' : 'Sign In'
@@ -113,7 +112,7 @@ function rooms() {
   if (!pub.rooms.length) return '<p class="muted">Rooms will be listed here soon.</p>'
   return `<div class="landing-rooms">${pub.rooms
     .map(
-      (r) => `<article class="landing-room"><h3>${esc(r.type)}</h3><p class="price">${money(r.from)} <small>per night</small></p>
+      (r) => `<article class="landing-room"><img src="${roomImage(r)}" alt="${esc(r.type)} room" loading="lazy" referrerpolicy="no-referrer"><h3>${esc(r.type)}</h3><p class="price">${money(r.from)} <small>per night</small></p>
       <p class="muted">Up to ${r.capacity} guests · ${r.rooms} room${r.rooms === 1 ? '' : 's'}</p>${btn('Book ' + esc(r.type), 'quick-room', 'secondary btn-sm', r.type)}</article>`,
     )
     .join('')}</div>`
@@ -126,8 +125,8 @@ function menu() {
     .map((c) => `<button type="button" class="chip" data-act="dish" data-value="${esc(c)}" aria-pressed="${c === dish}">${esc(c)}</button>`)
     .join('')}</div><div class="landing-menu" id="menu-grid">${shown
     .map((m) => {
-      const src = photo(m.name)
-      return `<article class="landing-dish">${src ? `<img src="${src}" alt="" loading="lazy">` : ''}<div><h3>${esc(m.name)}</h3><small class="muted">${esc(m.category)}</small></div><strong>${money(m.price)}</strong></article>`
+      const { primary, fallback } = menuImage(m)
+      return `<article class="landing-dish"><span class="dish-photo" style="background-image:url('${primary}'), url('${fallback}')"></span><div><h3>${esc(m.name)}</h3><small class="muted">${esc(m.category)}</small></div><strong>${money(m.price)}</strong></article>`
     })
     .join('')}</div>`
 }
