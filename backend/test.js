@@ -224,6 +224,17 @@ async function run() {
     const windowed = await live('state')
     assert.ok(!windowed.bookings.some((b) => b.id === 'ancient'))
     assert.ok((await live('history', { kind: 'bookings', before: windowed.since })).some((b) => b.id === 'ancient'))
+    // 60 old stays on one date: paging must not skip any of them at the page boundary.
+    const busyDay = add(today(), -150)
+    await db.collection('bookings').insertMany(Array.from({ length: 60 }, (_, i) => ({ id: 'old' + i, guestName: 'Old ' + i, checkIn: busyDay, checkOut: add(busyDay, 1), status: 'checked-out', amount: 1 })))
+    const seen = new Set()
+    for (let before = windowed.since, n = 0; n < 10; n++) {
+      const page = await live('history', { kind: 'bookings', before })
+      if (!page.length) break
+      page.forEach((b) => seen.add(b.id))
+      before = page.reduce((m, b) => (b.checkIn < m ? b.checkIn : m), before)
+    }
+    assert.equal([...seen].filter((id) => id.startsWith('old')).length, 60)
     await guest('history', { kind: 'bookings', before: windowed.since }, 403)
     await staff('history', { kind: 'activity', before: 'z' }, 403)
     const log = await live('history', { kind: 'activity', before: 'z' })
