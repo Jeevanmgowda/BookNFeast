@@ -234,6 +234,7 @@ api.post('/availability',route(availability))
 api.use((req, res) => res.status(404).json({ error: 'Unknown endpoint' }))
 app.use((e, req, res, next) => {
   const bad = e.status && e.status < 500
+  if (!bad && e.code !== 11000) console.error(req.method, req.path, e)
   res
     .status(e.code === 11000 ? 409 : e.status || 503)
     .json({
