@@ -48,3 +48,11 @@ These scripts create isolated replica sets and do not call real cloud AI. Browse
 Before public release, check backups and restore procedures, Atlas capacity, staff roles, provider quotas and request limits. The public demo roles share a writable sandbox. Restrict public demo access at deployment if needed. Review the existing legacy data separately before importing anything. Roll back by switching the app deployment and retaining both databases for reconciliation. Never replay uncertain confirmations with a new request ID.
 
 The deployed design uses frontend/css/style.css, home.js and dashboard.js. The original cards are in cards.js. Platform.js connects the screens to the API, and platform.css extends the original styles for new flows. The backend install step copies Chart.js into the static scripts directory.
+
+## Contributing conventions
+
+- **Branches:** `main` is always deployable. Work on `feat/<topic>`, `fix/<topic>` or `docs/<topic>` branches.
+- **Pull requests:** every change reaches `main` through a PR that passes the `test` workflow and gets one teammate's review.
+- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
+- **Tags:** each release on `main` is tagged `vMAJOR.MINOR.PATCH`.
+- **Deploys:** production deploys come only from `main` through the Vercel Git integration, never from a local folder, so every deploy maps to a commit.
