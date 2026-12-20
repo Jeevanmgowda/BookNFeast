@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-site="staff">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,9 +8,13 @@
   <link rel="icon" href="/assets/booknfeast-logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/platform.css" />
+  <link rel="stylesheet" href="/css/themes.css" />
+  <link rel="stylesheet" href="/css/theme-widget.css" />
+  <script src="/js/themes.js"></script>
+  <script defer src="/js/theme-widget.js"></script>
   <script defer src="/js/chart.umd.js"></script>
 </head>
 <body>
@@ -115,6 +119,7 @@
           <input id="global-search" type="search" placeholder="Search records..." aria-label="Search records" />
           <kbd>Ctrl K</kbd>
         </div>
+        <button type="button" data-mode-toggle aria-label="Switch to dark mode"></button>
         <button class="btn btn-secondary btn-sm" id="command-btn">Command Center</button>
         <button class="btn btn-secondary btn-sm" id="password-btn" data-act="password" hidden>Password</button>
         <div class="topbar-time" id="topbar-time"></div>

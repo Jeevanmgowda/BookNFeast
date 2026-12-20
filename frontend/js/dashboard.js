@@ -269,7 +269,14 @@ function renderUpcomingCheckins(bookings, rooms) {
     `).join('') + `</div>`;
 }
 
+// Chart colours come from the active theme; charts redraw when it changes.
+const themeColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+const fade = (hex, a) => hex.startsWith('#') && hex.length === 7 ? `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})` : hex
+let chartArgs
+window.bnfTheme?.onChange(() => chartArgs && document.getElementById('revenue-chart') && initCharts(...chartArgs))
 function initCharts(rooms, bookings, orders) {
+  chartArgs = [rooms, bookings, orders]
+  const stroke = themeColor('--accent'), muted = themeColor('--text-muted'), grid = fade(muted, 0.18)
   // Destroy previous instances
   if (revenueChart) { revenueChart.destroy(); revenueChart = null; }
   if (occupancyChart) { occupancyChart.destroy(); occupancyChart = null; }
@@ -292,11 +299,11 @@ function initCharts(rooms, bookings, orders) {
         datasets: [{
           label: 'Revenue (₹)',
           data: revenueData,
-          borderColor: '#f5c842',
-          backgroundColor: 'rgba(245,200,66,0.1)',
+          borderColor: stroke,
+          backgroundColor: fade(stroke, 0.12),
           tension: 0.4,
           fill: true,
-          pointBackgroundColor: '#f5c842',
+          pointBackgroundColor: stroke,
           pointRadius: 4,
         }]
       },
@@ -305,8 +312,8 @@ function initCharts(rooms, bookings, orders) {
         onClick: (_, points) => { if (points.length) action('sales', recent[points[0].index].date); },
         plugins: { legend: { display: false } },
         scales: {
-          x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 11 } } },
-          y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 11 }, callback: v => '₹' + v.toLocaleString('en-IN') } }
+          x: { grid: { color: grid }, ticks: { color: muted, font: { size: 11 } } },
+          y: { grid: { color: grid }, ticks: { color: muted, font: { size: 11 }, callback: v => '₹' + v.toLocaleString('en-IN') } }
         }
       }
     });
@@ -325,7 +332,7 @@ function initCharts(rooms, bookings, orders) {
         labels: ['Available', 'Occupied', 'Maintenance'],
         datasets: [{
           data: [available, occupied, maintenance],
-          backgroundColor: ['#10b981', '#ef4444', '#f5c842'],
+          backgroundColor: [themeColor('--green'), themeColor('--red'), themeColor('--gold')],
           borderWidth: 0,
           hoverOffset: 8
         }]
@@ -336,7 +343,7 @@ function initCharts(rooms, bookings, orders) {
         plugins: {
           legend: {
             position: 'bottom',
-            labels: { color: '#94a3b8', font: { size: 12 }, padding: 16 }
+            labels: { color: muted, font: { size: 12 }, padding: 16 }
           }
         }
       }
