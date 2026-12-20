@@ -145,12 +145,19 @@ async function remove({ db, user, body: p }) {
   await log(db, user, 'delete ' + c, row.name || row.number || id)
   return { ok: true }
 }
-// Older records than the state window, newest first, 50 at a time.
+// Older records than the state window, newest first, about 50 at a time.
 async function history({ db, user, body: p }) {
   const field = { bookings: 'checkIn', activity: 'createdAt' }[p.kind]
   check(field, 'Choose bookings or activity')
   check(user.role === 'manager' || (user.role === 'desk' && p.kind === 'bookings'), 'Access denied', 403)
   check(typeof p.before === 'string' && p.before.length <= 30, 'Check your entries')
-  return db.collection(p.kind).find({ [field]: { $lt: p.before } }, { projection: { _id: 0 } }).sort({ [field]: -1 }).limit(50).toArray()
+  const col = db.collection(p.kind),
+    opts = { projection: { _id: 0 } }
+  const rows = await col.find({ [field]: { $lt: p.before } }, opts).sort({ [field]: -1 }).limit(50).toArray()
+  if (rows.length < 50) return rows
+  // The next page starts before the oldest value, so return every row sharing it.
+  const last = rows[rows.length - 1][field]
+  const ids = new Set(rows.map((r) => r.id))
+  return rows.concat((await col.find({ [field]: last }, opts).toArray()).filter((r) => !ids.has(r.id)))
 }
 module.exports={identity,state,catalog,availability,edit,remove,history}
