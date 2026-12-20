@@ -56,7 +56,7 @@ async function options(db, p, s) {
   return {
     rooms: rooms
       .filter((r) => nights.every((d) => !used.has(r.id + ':' + d)))
-      .map(({ id, number, type, pricePerNight }) => ({ id, number, type, pricePerNight })),
+      .map(({ id, number, type, pricePerNight, capacity, floor, amenities }) => ({ id, number, type, pricePerNight, capacity, floor, amenities })),
     dining: hours.flatMap((time) =>
       tables
         .filter(

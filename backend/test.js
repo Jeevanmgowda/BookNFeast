@@ -208,6 +208,11 @@ async function run() {
     console.log('PASS repricing, guest registration, capacity, assistant check-in, checkout, sign-out and failed sign-in lockout')
     const before = await live('state')
     assert.ok(before.report.anomalies.length && before.report.forecast[0].dishes.length)
+    // Manager extras come from the seeded history: top dishes, room use and weekly cancellations.
+    const more = before.report.more
+    assert.ok(more.popular.length && more.popular[0].qty >= more.popular.at(-1).qty)
+    assert.ok(more.roomUse >= 0 && more.roomUse <= 100)
+    assert.equal(more.cancellations.length, 8)
     const preview = await service('preview', {
       kind: 'order',
       tableId,
@@ -268,6 +273,17 @@ async function run() {
     const spare = (await live('state')).rooms.find((r) => r.number === '950')
     await live('catalog/delete', { collection: 'rooms', id: spare.id })
     assert.ok(!(await live('state')).rooms.some((r) => r.number === '950'))
+    // Tables: a free table goes into maintenance and drops out of dining search; a booked one cannot.
+    await live('catalog', { collection: 'tables', number: '95', section: 'Patio', capacity: 12 })
+    const patio = (await live('state')).tables.find((t) => t.number === '95')
+    await live('availability', { collection: 'tables', id: patio.id, available: false })
+    assert.equal((await live('state')).tables.find((t) => t.id === patio.id).status, 'maintenance')
+    assert.ok(!(await live('options', { kind: 'dinner', party: 12, checkIn: add(today(), 1) })).dining.some((d) => d.id === patio.id))
+    await staff('availability', { collection: 'tables', id: patio.id, available: true }, 403)
+    await live('availability', { collection: 'tables', id: patio.id, available: true })
+    assert.ok((await live('options', { kind: 'dinner', party: 12, checkIn: add(today(), 1) })).dining.some((d) => d.id === patio.id))
+    const seated = (await live('state')).reservations.find((r) => r.status === 'confirmed' && r.date >= today())
+    if (seated) await live('availability', { collection: 'tables', id: seated.tableId, available: false }, 400)
     await service('catalog/delete', { collection: 'menuItems', id: before.menuItems[0].id }, 403)
     await db.collection('bookings').insertOne({ id: 'ancient', guestName: 'Old stay', roomNumber: '101', checkIn: add(today(), -120), checkOut: add(today(), -119), status: 'checked-out', amount: 1 })
     const windowed = await live('state')

@@ -4,6 +4,7 @@ let pub = { rooms: [], menu: [] },
   pending = 'home',
   dish = 'All',
   dishQuery = '',
+  vegOnly = false,
   slide = 0,
   slideTimer
 // Three hero slides; each CTA opens the matching booking mode.
@@ -150,13 +151,13 @@ function rooms() {
 function menu() {
   const categories = ['All', ...new Set(pub.menu.map((m) => m.category))]
   if (categories.length === 1) return '<p class="muted">The menu will be listed here soon.</p>'
-  return `<div class="menu-tools"><label class="menu-search"><span class="sr-only">Search the menu</span><input id="dish-search" type="search" placeholder="Search dishes" value="${esc(dishQuery)}" autocomplete="off"></label><div class="chips" role="group" aria-label="Menu categories">${categories
+  return `<div class="menu-tools"><label class="menu-search"><span class="sr-only">Search the menu</span><input id="dish-search" type="search" placeholder="Search dishes" value="${esc(dishQuery)}" autocomplete="off"></label>${pub.menu.some((m) => m.veg === true) ? `<button type="button" class="chip" data-act="veg-only" aria-pressed="${vegOnly}">${vegMark({ veg: true })}Veg only</button>` : ''}<div class="chips" role="group" aria-label="Menu categories">${categories
     .map((c) => `<button type="button" class="chip" data-act="dish" data-value="${esc(c)}" aria-pressed="${c === dish}">${esc(c)}</button>`)
     .join('')}</div></div><div class="landing-menu" id="menu-grid">${dishes()}</div>`
 }
 function dishes() {
   const q = dishQuery.trim().toLowerCase()
-  const shown = pub.menu.filter((m) => (dish === 'All' || m.category === dish) && (!q || (m.name + ' ' + m.description).toLowerCase().includes(q)))
+  const shown = pub.menu.filter((m) => (dish === 'All' || m.category === dish) && (!vegOnly || m.veg === true) && (!q || (m.name + ' ' + m.description).toLowerCase().includes(q)))
   if (!shown.length) return '<p class="muted">No dishes match. Try another word or category.</p>'
   return shown
     .map((m) => {
@@ -184,6 +185,14 @@ function siteAction(k, v) {
     return
   }
   if (k === 'jump') return jump(v)
+  if (k === 'veg-only' || (k === 'chat-go' && v === 'veg')) {
+    vegOnly = k === 'veg-only' ? !vegOnly : true
+    if (k === 'chat-go') jump('dining')
+    $('[data-act=veg-only]')?.setAttribute('aria-pressed', String(vegOnly))
+    $('#menu-grid').innerHTML = dishes()
+    return
+  }
+  if (k === 'chat-go') return jump(v)
   if (k === 'menu-toggle') {
     const open = $('.site-header').classList.toggle('open')
     return $('#nav-toggle').setAttribute('aria-expanded', String(open))

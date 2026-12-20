@@ -118,7 +118,14 @@ async function availability({db,user,body:p}){
     const id = clean(p.id)
     if (p.collection === 'menuItems')
       await db.collection('menuItems').updateOne({ id }, { $set: { available: p.available === true } })
-    else {
+    else if (p.collection === 'tables') {
+      // Only a free table can go into maintenance; upcoming seatings must be moved first.
+      if (!p.available) {
+        check(!(await db.collection('tables').findOne({ id, status: 'occupied' })), 'Table has an open bill')
+        check(!(await db.collection('reservations').findOne({ tableId: id, status: 'confirmed', date: { $gte: today() } })), 'Table has an upcoming reservation')
+      }
+      await db.collection('tables').updateOne({ id, status: { $ne: 'occupied' } }, { $set: { status: p.available ? 'available' : 'maintenance' } })
+    } else {
       check(p.collection === 'rooms')
       await db.client.withSession((session) =>
         session.withTransaction(async () => {

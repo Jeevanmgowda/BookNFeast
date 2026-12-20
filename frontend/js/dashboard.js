@@ -110,7 +110,7 @@ function deskDashboard() {
   </div>${calendar()}</div>`
 }
 function serviceDashboard() {
-  const t = state.tables.slice().sort((a, b) => String(a.number).localeCompare(String(b.number), 'en', { numeric: true })),
+  const t = records('tables').sort((a, b) => String(a.number).localeCompare(String(b.number), 'en', { numeric: true })),
     today = state.today
   const seatings = state.reservations.filter((r) => r.status === 'confirmed' && r.date === today).sort((a, b) => a.time.localeCompare(b.time))
   const tableNo = (id) => t.find((x) => x.id === id)?.number

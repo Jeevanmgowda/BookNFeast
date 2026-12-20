@@ -89,6 +89,34 @@ async function full(root) {
     await see('Hotel checkouts')
     await click('Close')
     await see('Kitchen demand')
+    await see('Popular dishes · 30 days')
+    await see('Cancellations by week')
+    await see('Returning guests')
+    await p.locator('.weeks').scrollIntoViewIfNeeded()
+    await shot(p, 'reports-more')
+    // Tables: status chips with counts filter the floor; maintenance is a manager toggle.
+    await p.goto(root + '/admin/#/tables')
+    await p.locator('[data-act=table-filter][data-value=maintenance]').waitFor()
+    await p.locator('.table-card.available [data-act=toggle]').first().click()
+    await p.locator('.table-card.maintenance').first().waitFor()
+    await p.locator('[data-act=table-filter][data-value=maintenance]').click()
+    assert.equal(await p.locator('.table-card').count(), await p.locator('.table-card.maintenance').count())
+    await shot(p, 'tables')
+    await p.locator('[data-act=table-filter][data-value=all]').click()
+    // Room card buttons stay inside their card.
+    await p.goto(root + '/admin/#/rooms')
+    await p.locator('.room-card').first().waitFor()
+    assert.ok(
+      await p.evaluate(() =>
+        [...document.querySelectorAll('.room-card')].every((c) => {
+          const box = c.getBoundingClientRect()
+          return [...c.querySelectorAll('.btn')].every((b) => b.getBoundingClientRect().right <= box.right + 1)
+        }),
+      ),
+      'room card buttons fit',
+    )
+    await p.goto(root + '/admin/#/reports')
+    await see('Kitchen demand')
     await p.keyboard.press('/')
     await click('Weekly revenue')
     await see('Open Reports')
@@ -117,7 +145,7 @@ async function full(root) {
     await click('Save changes')
     await p.getByRole('dialog').waitFor({ state: 'hidden' })
     await p.locator('#nav-activity').click()
-    await p.getByText('edit rooms', { exact: true }).first().waitFor()
+    await p.getByText('edit rooms', { exact: true }).first().waitFor({ timeout: 15000 })
     await p.locator('#nav-bookings').click()
     await click('Load older bookings')
     await p.locator('#nav-orders').click()
@@ -180,7 +208,7 @@ async function full(root) {
     // Menu filter chips narrow the dish list without reloading.
     const dishes = () => p.locator('.landing-dish').count()
     const all = await dishes()
-    await p.locator('.chip').nth(1).click()
+    await p.locator('#dining .chips .chip').nth(1).click()
     assert.ok((await dishes()) < all)
     await click('All')
     assert.equal(await dishes(), all)
@@ -220,6 +248,15 @@ async function full(root) {
     await shot(p, 'guest-confirmed')
     await click('View my reservations')
     await see('Upcoming and current')
+    // Ask Feast: a quick action prepares a review card; Confirm books it.
+    await p.locator('.ask-feast').click()
+    await p.getByText('Hi, I’m Feast!').waitFor()
+    await click('Reserve a table')
+    await see('Review before booking')
+    await shot(p, 'chat-card')
+    await p.locator('.chat-card').getByRole('button', { name: 'Confirm' }).click()
+    await see('Reservation confirmed')
+    await click('View my reservations')
     await click('Receipt')
     await p.getByText(/^Booking confirmation/).first().waitFor()
     await click('Close')
