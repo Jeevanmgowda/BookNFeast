@@ -27,7 +27,7 @@ function roomCard(r) {
       <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px;">${esc(r.amenities)}</div>
       <div class="room-actions">
 
-        ${manager() && r.status !== 'occupied' ? btn(r.status === 'available' ? 'Maintenance' : 'Enable', 'toggle', 'mini', r.id) : ''}
+        ${manager() && r.status !== 'occupied' ? btn(r.status === 'available' ? 'Maintenance' : 'Enable', 'toggle', 'mini', r.id) : ''}${manage(r)}
 
       </div>
     </div>`
@@ -136,7 +136,7 @@ function menuCard(m) {
       <div class="menu-item-price">${money(m.price)}</div>
       <div class="menu-card-actions">
 
-        ${manager() ? btn(m.available ? 'Mark Unavail' : 'Mark Avail', 'toggle', 'mini', m.id) : ''}
+        ${manager() ? btn(m.available ? 'Mark Unavail' : 'Mark Avail', 'toggle', 'mini', m.id) : ''}${manage(m)}
 
       </div>
     </div>`
@@ -150,7 +150,7 @@ function tableCard(t) {
       <div class="table-num">T${esc(t.number)}</div>
       <div class="table-cap">${t.capacity} seats · ${esc(t.section)}</div>
       <div style="margin-top:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
-        ${role() === 'desk' ? '' : btn(t.status === 'available' ? 'Take order' : 'View orders', 'table-order', 'mini', t.number)}
+        ${role() === 'desk' ? '' : btn(t.status === 'available' ? 'Take order' : 'View orders', 'table-order', 'mini', t.number)}${page === 'tables' ? manage(t) : ''}
 
       </div>
     </div>`

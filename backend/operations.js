@@ -1,4 +1,6 @@
-const {today,now}=require('./time')
+const {today,now,add}=require('./time')
+// Staff screens load this many days of history; older records come from /history.
+const WINDOW = 90
 const {check,clean,number}=require('./actions')
 const {insights}=require('./insights')
 const identity=({id,role,username})=>({id,role,username})
@@ -15,21 +17,28 @@ async function state({ user, db }) {
       .limit(limit)
       .toArray()
   }
+  const since = add(today(), -WINDOW)
+  data.since = since
   await read('menuItems', guest ? { available: true } : {})
-  if (role !== 'service') await read('bookings', guest ? { owner: user.id } : {})
+  if (role !== 'service') await read('bookings', guest ? { owner: user.id } : { checkIn: { $gte: since } })
   if (!guest) {
     await read('tables')
-    await read('reservations')
+    await read('reservations', { date: { $gte: since } })
     if (role === 'service')
       data.bookings = await db
         .collection('bookings')
-        .find({ kind: 'dinner' }, { projection: { _id: 0 } })
+        .find({ kind: 'dinner', checkIn: { $gte: since } }, { projection: { _id: 0 } })
         .toArray()
     if (role !== 'service') {
       await read('rooms')
       await read('guests')
     }
-    if (role !== 'desk') await read('orders')
+    if (role !== 'desk') {
+      await read('orders', { createdAt: { $gte: since } })
+      // Open bills stay visible however old they are.
+      const old = await db.collection('orders').find({ status: 'active', createdAt: { $lt: since } }, { projection: { _id: 0 } }).toArray()
+      data.orders.push(...old)
+    }
   }
   if (manager) {
     await read('staff')
@@ -117,4 +126,58 @@ async function availability({db,user,body:p}){
     }
     return { ok: true }
 }
-module.exports={identity,state,catalog,availability}
+const editable = {
+  rooms: { type: clean, capacity: (v) => number(v), pricePerNight: (v) => number(v, 1000000) },
+  tables: { section: clean, capacity: (v) => number(v) },
+  menuItems: { category: clean, price: (v) => number(v, 100000) },
+  guests: { name: clean, phone: clean },
+}
+const canEdit = (user, c) => user.role === 'manager' || (user.role === 'desk' && c === 'guests')
+async function log(db, user, kind, summary) {
+  await db.collection('activity').insertOne({ id: crypto.randomUUID(), kind, actor: user.id, actorName: user.username, summary, createdAt: now(), outcome: 'approved' })
+}
+async function edit({ db, user, body: p }) {
+  const fields = editable[p.collection]
+  check(fields, 'Choose what to edit')
+  check(canEdit(user, p.collection), 'Access denied', 403)
+  const patch = {}
+  for (const [k, parse] of Object.entries(fields)) if (p[k] != null && p[k] !== '') patch[k] = parse(p[k])
+  check(Object.keys(patch).length, 'Nothing to change')
+  const r = await db.collection(p.collection).updateOne({ id: clean(p.id) }, { $set: { ...patch, updatedAt: now() } })
+  check(r.matchedCount, 'Record not found', 404)
+  await log(db, user, 'edit ' + p.collection, Object.keys(patch).join(', '))
+  return { ok: true }
+}
+async function remove({ db, user, body: p }) {
+  const c = p.collection,
+    id = clean(p.id)
+  check(editable[c], 'Choose what to delete')
+  check(canEdit(user, c), 'Access denied', 403)
+  const row = await db.collection(c).findOne({ id })
+  check(row, 'Record not found', 404)
+  if (c === 'rooms')
+    check(!(await db.collection('bookings').findOne({ roomId: id, status: { $in: ['confirmed', 'checked-in'] } })), 'Room has a current or upcoming booking')
+  if (c === 'tables') {
+    check(!(await db.collection('orders').findOne({ tableId: id, status: 'active' })), 'Table has an open bill')
+    check(!(await db.collection('reservations').findOne({ tableId: id, status: 'confirmed', date: { $gte: today() } })), 'Table has an upcoming reservation')
+  }
+  await db.collection(c).deleteOne({ id })
+  await log(db, user, 'delete ' + c, row.name || row.number || id)
+  return { ok: true }
+}
+// Older records than the state window, newest first, about 50 at a time.
+async function history({ db, user, body: p }) {
+  const field = { bookings: 'checkIn', activity: 'createdAt' }[p.kind]
+  check(field, 'Choose bookings or activity')
+  check(user.role === 'manager' || (user.role === 'desk' && p.kind === 'bookings'), 'Access denied', 403)
+  check(typeof p.before === 'string' && p.before.length <= 30, 'Check your entries')
+  const col = db.collection(p.kind),
+    opts = { projection: { _id: 0 } }
+  const rows = await col.find({ [field]: { $lt: p.before } }, opts).sort({ [field]: -1 }).limit(50).toArray()
+  if (rows.length < 50) return rows
+  // The next page starts before the oldest value, so return every row sharing it.
+  const last = rows[rows.length - 1][field]
+  const ids = new Set(rows.map((r) => r.id))
+  return rows.concat((await col.find({ [field]: last }, opts).toArray()).filter((r) => !ids.has(r.id)))
+}
+module.exports={identity,state,catalog,availability,edit,remove,history}
