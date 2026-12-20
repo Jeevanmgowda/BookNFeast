@@ -3,16 +3,16 @@
 function allowed() {
   if (manager()) return Object.keys(pages).filter((k) => k !== 'home')
   return role() === 'desk'
-    ? ['dashboard', 'book', 'bookings', 'rooms', 'guests']
-    : ['dashboard', 'book', 'tables', 'orders', 'menuItems']
+    ? ['dashboard', 'book', 'bookings', 'rooms', 'guests', 'settings']
+    : ['dashboard', 'book', 'tables', 'orders', 'menuItems', 'settings']
 }
 function shell(title) {
   $('#page-title').textContent = title
-  $('#topbar-action').textContent = state ? 'Sign Out' : 'Staff Sign In'
+  $('#topbar-action').textContent = state ? 'Sign Out' : 'Sign In'
   $('#topbar-action').className = 'btn btn-sm ' + (state ? 'btn-secondary' : 'btn-primary')
   $('#topbar-action').dataset.act = state ? 'logout' : 'signin'
   $('#command-btn').disabled = $('#global-search').disabled = !state
-  $('#password-btn').hidden = !state
+  $('#settings-btn').hidden = !state
   $('.user-avatar').textContent = state ? state.user.username[0].toUpperCase() : '?'
   $('.user-name').textContent = state ? state.user.username : 'Staff'
   $('.user-role').textContent = state ? { manager: 'Manager', desk: 'Front desk', service: 'Restaurant' }[role()] : 'Please sign in'
@@ -34,16 +34,9 @@ function login(message = '') {
   filters = {}
   choices = {}
   app.innerHTML = ''
-  shell('Staff Sign In')
-  modal.innerHTML = `<div class="modal-header"><h2 class="modal-title" id="modal-title">Staff Sign In</h2><button aria-label="Close" class="modal-close" data-act="close">✕</button></div>
-  <div class="modal-body"><div class="error" role="alert">${esc(message)}</div>
-  <form id="auth">
-    <div class="form-group"><label for="admin-user">Username</label><input id="admin-user" name="username" required autocomplete="username" placeholder="admin"></div>
-    <div class="form-group"><label for="admin-pass">Password</label><input id="admin-pass" type="password" name="password" required autocomplete="current-password" placeholder="••••••••"></div>
-  </form>
-  <small>Guests book on the <a class="text-link" href="/">guest site</a>.</small></div>
-  <div class="modal-footer"><button class="btn btn-secondary" type="reset" form="auth">Clear</button><button class="btn btn-primary" type="submit" form="auth">Sign In</button></div>`
-  modal.showModal()
+  shell('Sign In')
+  if (portal === 'guest') portal = 'manager'
+  authDialog(message)
 }
 const fromHash = () => location.hash.replace(/^#\/?/, '') || 'dashboard'
 async function staffOnly() {
@@ -54,6 +47,7 @@ async function staffOnly() {
 }
 async function signin(data) {
   await api('login', data)
+  if (data.portal === 'guest') return location.assign('/')
   state = await api('state')
   if (await staffOnly()) render(fromHash())
 }
@@ -68,7 +62,7 @@ function render(next) {
     if (manager()) app.querySelector('.dash-head').insertAdjacentHTML('afterend', setupChecklist())
   } else
     app.innerHTML = `<div class="stack"><div class="error" role="alert"></div><div class="page-header"><div><h2>${pages[page]}</h2><div class="page-header-sub">${Array.isArray(state[page]) ? state[page].length + ' records' : fmt(state.today)}</div></div><div class="flex">${btn('Refresh', 'refresh', 'mini')}${['bookings', 'dashboard', 'reports'].includes(page) && role() !== 'service' ? btn('+ New Booking', 'nav', 'primary mini', 'book') : ''}</div></div>
-      ${({ book, bookings, orders, reports, activity }[page] || catalog)()}</div>`
+      ${({ book, bookings, orders, reports, settings, activity }[page] || catalog)()}</div>`
   window.scrollTo(0, 0)
 }
 function activity() {

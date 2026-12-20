@@ -27,12 +27,12 @@ const venue = {
     ['Do I need an account?', 'Yes, a free guest account, so you can see and change your reservations later.'],
   ],
 }
-const allowed = () => (state ? ['home', 'book', 'bookings'] : ['home'])
+const allowed = () => (state ? ['home', 'book', 'bookings', 'settings'] : ['home'])
 function shell() {
   $('#account').textContent = state ? 'Sign Out' : 'Sign In'
   $('#account').dataset.act = state ? 'logout' : 'signin'
   $('#who').textContent = state ? state.user.username : ''
-  $('#password-link').hidden = !state
+  $('#settings-link').hidden = !state
   document.querySelectorAll('.site-nav [data-value]').forEach((a) => a.classList.toggle('active', a.dataset.value === page))
 }
 function login() {
@@ -45,16 +45,8 @@ function login() {
   choices = {}
   if (page !== 'home') render('home')
   shell()
-  const title = register ? 'Create a guest account' : 'Guest Sign In'
-  modal.innerHTML = `<div class="modal-header"><h2 class="modal-title" id="modal-title">${title}</h2><button aria-label="Close" class="modal-close" data-act="close">✕</button></div>
-  <div class="modal-body"><div class="error" role="alert"></div>
-  <form id="auth">
-    <div class="form-group"><label for="guest-user">Username</label><input id="guest-user" name="username" required autocomplete="username" placeholder="${register ? 'Choose a username' : 'Your username'}"></div>
-    <div class="form-group"><label for="guest-pass">Password</label><input id="guest-pass" type="password" name="password" required autocomplete="${register ? 'new-password' : 'current-password'}" placeholder="${register ? 'At least 10 characters' : '••••••••'}"></div>
-  </form>
-  <small>${register ? 'Already registered?' : 'New here?'} <button class="text-link" data-act="register">${register ? 'Sign In' : 'Create guest account'}</button></small></div>
-  <div class="modal-footer"><button class="btn btn-secondary" type="reset" form="auth">Clear</button><button class="btn btn-primary" type="submit" form="auth">${register ? 'Sign Up' : 'Sign In'}</button></div>`
-  modal.showModal()
+  portal = 'guest'
+  authDialog()
 }
 async function signin(data) {
   await api('login', data)
@@ -76,7 +68,7 @@ function render(next) {
 }
 function draw() {
   shell()
-  app.innerHTML = `<div class="stack"><div class="error" role="alert"></div>${{ home, book, bookings }[page]()}</div>`
+  app.innerHTML = `<div class="stack"><div class="error" role="alert"></div>${{ home, book, bookings, settings }[page]()}</div>`
   window.scrollTo(0, 0)
 }
 function home() {
@@ -147,10 +139,6 @@ function siteAction(k, v) {
     return render('book')
   }
   if (k === 'ask-feast') return state ? chat() : login()
-  if (k === 'register') {
-    register = !register
-    return login()
-  }
 }
 api('public')
   .then((p) => (pub = p))

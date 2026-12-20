@@ -94,6 +94,40 @@ async function run() {
     await temp2('login', { username: 'temp', password: 'local-only-temp3' })
     await temp('logout', {})
     await temp2('state', undefined, 401)
+    // Sign-in choice must match the account's role; it never grants one.
+    {
+      const probe = client()
+      assert.match((await probe('login', { username: 'frontdesk', password: 'local-only-desk', portal: 'manager' }, 403)).error, /Choose Staff/)
+      assert.match((await probe('login', { username: 'traveller', password: 'local-only-traveller', portal: 'staff' }, 403)).error, /Choose Guest/)
+      await probe('state', undefined, 401)
+      await probe('login', { username: 'frontdesk', password: 'wrong-password', portal: 'manager' }, 401)
+      assert.equal((await probe('login', { username: 'kitchen', password: 'local-only-service', portal: 'staff' })).role, 'service')
+      assert.equal((await client()('login', { register: true, portal: 'manager', username: 'climber', password: 'local-only-climb' })).role, 'guest')
+    }
+    // Settings: rename yourself (needs your password), sign out other devices, manager renames staff.
+    await temp('login', { username: 'temp', password: 'local-only-temp3' })
+    await temp2('login', { username: 'temp', password: 'local-only-temp3' })
+    await temp('account', { action: 'username', username: 'temp-two', current: 'wrong-one-here' }, 403)
+    await temp('account', { action: 'username', username: 'frontdesk', current: 'local-only-temp3' }, 409)
+    assert.equal((await temp('account', { action: 'username', username: 'Temp-Two', current: 'local-only-temp3' })).username, 'temp-two')
+    assert.equal((await temp2('state')).user.username, 'temp-two')
+    assert.ok((await live('state')).staff.find((x) => x.userId === tempId && x.name === 'temp-two'))
+    await client()('login', { username: 'temp', password: 'local-only-temp3' }, 401)
+    await temp('account', { action: 'sessions' })
+    await temp2('state', undefined, 401)
+    await temp('state')
+    await staff('staff', { action: 'rename', userId: tempId, username: 'nope' }, 403)
+    await live('staff', { action: 'rename', userId: tempId, username: 'temp-three' })
+    await temp('state', undefined, 401)
+    await temp('login', { username: 'temp-three', password: 'local-only-temp3' })
+    // A renamed admin is still the manager: startup must not create a second one.
+    {
+      const managers = async () => (await (await getDb()).collection('users').find({ role: 'manager' }).toArray()).length
+      await live('account', { action: 'username', username: 'owner', current: process.env.BNF_ADMIN_PASSWORD })
+      await initialize()
+      assert.equal(await managers(), 1)
+      await live('account', { action: 'username', username: 'admin', current: process.env.BNF_ADMIN_PASSWORD })
+    }
     await guest('catalog', { collection: 'rooms', number: '901', type: 'King', capacity: 2, pricePerNight: 1 }, 403)
     await staff('catalog', { collection: 'starter' }, 403)
     await staff('catalog', { collection: 'staff', username: 'sneaky', password: 'local-only-sneaky', role: 'manager' }, 403)
@@ -129,7 +163,7 @@ async function run() {
     await staff('confirm', { id: cancel.id })
     assert.equal(await db.collection('claims').countDocuments({ bookingId: id }), 0)
     console.log(
-      'PASS setup checklist data, public listing, CSP, staff accounts and passwords, role filtering, competing approvals, idempotency, checkout turnover, cancellation',
+      'PASS setup checklist data, public listing, CSP, staff accounts and passwords, sign-in roles, account settings, role filtering, competing approvals, idempotency, checkout turnover, cancellation',
     )
     await guest('preview', { kind: 'order', tableId, items: [] }, 403)
     const expiring = {
