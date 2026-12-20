@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-site="guest">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,9 +8,15 @@
   <link rel="icon" href="/assets/booknfeast-logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/platform.css" />
+  <link rel="stylesheet" href="/css/themes.css" />
+  <link rel="stylesheet" href="/css/theme-widget.css" />
+  <link rel="stylesheet" href="/css/guest-landing.css" />
+  <link rel="stylesheet" href="/css/mobile.css" />
+  <script src="/js/themes.js"></script>
+  <script defer src="/js/theme-widget.js"></script>
 </head>
 <body class="guest-site">
   <header class="site-header">
@@ -26,13 +32,15 @@
     <div class="flex">
       <span id="who" class="muted"></span>
       <button type="button" class="text-link" id="settings-link" data-act="nav" data-value="settings" hidden>Settings</button>
+      <button type="button" data-mode-toggle aria-label="Switch to dark mode"></button>
       <button class="btn btn-primary btn-sm" id="account" data-act="signin">Sign In</button>
     </div>
   </header>
   <main class="site-main">
     <div class="page-content" id="page-content"></div>
   </main>
-  <footer class="site-footer"><small>© BookNFeast · <a class="text-link" href="/admin/">Staff sign-in</a></small></footer>
+  <button type="button" class="ask-feast" data-act="ask-feast">✨ Ask Feast</button>
+  <footer class="site-footer"><small>© BookNFeast · College project: address, chef and reviews are sample content · <a class="text-link" href="/admin/">Staff sign-in</a></small></footer>
   <dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>
   <div id="notice" class="toast-container" role="status"></div>
   <script src="/js/common.js"></script>

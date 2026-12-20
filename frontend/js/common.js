@@ -29,6 +29,110 @@ const card = (title, body, cl = '') =>
 const empty = '<p class="muted">Nothing here yet.</p>'
 const list = (a, fn) => a.map(fn).join('') || empty
 const tag = (v) => `<span class="badge badge-blue">${esc(v)}</span>`
+// Photos for room categories and dishes, shared by the guest site and staff cards.
+const roomImage = (room) => {
+  const roomMap = {
+    401: 'https://www.hotelborobudur.com/wp-content/uploads/2025/05/New-deluxe-suite-Edit-copy-scaled.jpg',
+  }
+  const map = {
+    Standard:
+      'https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1200&q=80',
+    Deluxe: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80',
+    Suite: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=1200&q=80',
+    King: 'https://images.unsplash.com/photo-1505693314127-0d443867891c?auto=format&fit=crop&w=1200&q=80',
+  Presidential:
+      'https://images.unsplash.com/photo-1505693314127-0d443867891c?auto=format&fit=crop&w=1200&q=80',
+  }
+  return roomMap[room.number] || map[room.type] || map.Standard
+}
+const menuImage = (item) => {
+  const categoryMap = {
+    Breakfast:
+      'https://images.unsplash.com/photo-1484723091739-30a097e8f929?auto=format&fit=crop&w=1200&q=80',
+    'Main Course':
+      'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=1200&q=80',
+    Breads: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=1200&q=80',
+    Dessert:
+      'https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=1200&q=80',
+    Beverages:
+      'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=80',
+    // Starters and Snacks reuse dish photos that load from other sites.
+  Starters: 'https://www.indianveggiedelight.com/wp-content/uploads/2021/08/air-fryer-paneer-tikka-featured.jpg',
+  Snacks: 'https://www.elmundoeats.com/wp-content/uploads/2024/02/Crispy-spring-rolls.jpg',
+    Soups: 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1200&q=80',
+  }
+  const itemMap = {
+    'Masala Dosa': 'https://images.pexels.com/photos/5560763/pexels-photo-5560763.jpeg',
+
+    'Idli Sambar': 'https://images.pexels.com/photos/4331489/pexels-photo-4331489.jpeg',
+
+    Pongal:
+      'https://imgs.search.brave.com/mmrmsgDS_c-r8UEqsnQYofYKdHYrDYE7B3URtbswR3w/rs:fit:860:0:0:0/g:ce/aHR0cHM6Ly9zdGF0/aWMudG9paW1nLmNv/bS90aHVtYi8xMjY1/MTc0MDQuanBnP3Bo/b3RvaWQ9MTI2NTE3/NDA0JmltZ3NpemU9/MTMxMzgyMiZ3aWR0/aD02MDAmaGVpZ2h0/PTMzNSZyZXNpemVt/b2RlPTc1',
+
+    'Aloo Paratha': '/assets/aloo-paratha.jpg',
+
+    'Tomato Soup':
+      'https://www.indianhealthyrecipes.com/wp-content/uploads/2022/11/tomato-soup-recipe-500x375.jpg',
+
+    'Sweet Corn Soup':
+      'https://healthylivingjames.co.uk/wp-content/uploads/2025/03/Chicken-and-Sweetcorn-Soup-Square.jpg',
+
+    'Paneer Tikka':
+      'https://www.indianveggiedelight.com/wp-content/uploads/2021/08/air-fryer-paneer-tikka-featured.jpg',
+
+    'Chicken 65': 'https://aromaticessence.co/wp-content/uploads/2017/06/IMG_0609.jpg',
+
+    'Veg Biryani':
+      'https://imgs.search.brave.com/clgaYaILxzuVxyJ_WU3M7nAshWD1_72cXa9PG1727JI/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly93d3cu/c2h1dHRlcnN0b2Nr/LmNvbS9pbWFnZS1w/aG90by92ZWctYmly/eWFuaS1wdWxhdi1m/cmllZC1yaWNlLTI2/MG53LTE5MzkzOTYw/NzUuanBn',
+
+    'Chicken Biryani':
+      'https://imgs.search.brave.com/LX2z-Hj5NorKOQS-dn6cZE-dTgIIKqVMQBjgqPeQurM/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly90My5m/dGNkbi5uZXQvanBn/LzIwLzA0LzIxLzcw/LzM2MF9GXzIwMDQy/MTcwNDRfd0xTQVls/T09Fa1BscjFSdmJ4/M1VxMjlZQ2dMa0tj/RWguanBn',
+
+    'Butter Chicken': '/assets/butter-chicken.webp',
+
+    'Paneer Butter Masala':
+      'https://imgs.search.brave.com/6ti4l1i8_7-zOZNTTLSNqht1PvEtB5lmJFymg6YuS4g/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly93d3cu/aW5kaWFuaGVhbHRo/eXJlY2lwZXMuY29t/L3dwLWNvbnRlbnQv/dXBsb2Fkcy8yMDIz/LzA3L3BhbmVlci1i/dXR0ZXItbWFzYWxh/LXJlY2lwZS5qcGc',
+
+    'Dal Tadka':
+      'https://imgs.search.brave.com/St4BhI2MJUG60ONIatynMLM4vQaS6RZUzQM1aQVZP_M/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly9nbGVi/ZWtpdGNoZW4uY29t/L3dwLWNvbnRlbnQv/dXBsb2Fkcy8yMDE5/LzA1L2RhbHRhZGth/Y2xvc2V1cC5qcGc',
+    'Fish Curry': '/assets/fish-curry.jpg',
+
+    'Gulab Jamun':
+      'https://imgs.search.brave.com/84zbZ9nMabdLcC0eA0zLejX0xwCVJ1bbV0HmyM8lclY/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly90YWxv/ZGZvb2RzLmNvbS9j/ZG4vc2hvcC9maWxl/cy9HdWxhYl9KYW11/bl9OZXdfQ3JlYXRp/dmVfSW1hZ2UucG5n/P3Y9MTc3NDUzMTE2/OA',
+
+    Brownie: 'https://i.pinimg.com/736x/22/d0/2c/22d02c3cbb0b2ba46f0089b6c94821fa.jpg',
+
+    Kulfi: 'https://www.sharmispassions.com/wp-content/uploads/2014/05/mango-kulfi7.jpg',
+
+    'Fresh Lime Soda': 'https://gunjanchopra.com/content/images/2022/08/FI-2.jpg',
+
+    'Masala Chai':
+      'https://instacuppastore.com/cdn/shop/articles/blog-authentic-chai-recipe-morning-routine-cover_5b49c9b2-eef8-4268-bab7-3c52fff3eb49.jpg?v=1775497167',
+
+    'Mango Lassi': '/assets/mango-lassi.jpg',
+
+    'Cold Coffee':
+      'https://images.unsplash.com/photo-1481391032119-d89fee407e44?auto=format&fit=crop&w=1200&q=80',
+
+    Naan: 'https://imgs.search.brave.com/VnbYyhwQYfrS8KgmMGu5MChfbiq-kMTUI-ctNgtxqD0/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly90My5m/dGNkbi5uZXQvanBn/LzE1LzU1LzkwLzkw/LzM2MF9GXzE1NTU5/MDkwOTVfTGhXZFR1/Y09KM0RpN1hObDdL/VmxoQjg0T2M0U3lu/OHAuanBn',
+
+    'Butter Roti': 'https://orders.popskitchen.in/storage/2024/09/image-62.png',
+
+  
+    'Spring Roll': 'https://www.elmundoeats.com/wp-content/uploads/2024/02/Crispy-spring-rolls.jpg',
+
+    Roti: 'https://imgs.search.brave.com/8fRtR5s-oXmCNA3kbrBN9_J8LNo3KXZO3zpk-fZKCzU/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly93d3cu/c2ltcGx5cmVjaXBl/cy5jb20vdGhtYi9X/ajc0MEh0dTN6ODdq/a29Lcy03RE1qSlln/c1U9LzE1MDB4MC9m/aWx0ZXJzOm5vX3Vw/c2NhbGUoKTptYXhf/Ynl0ZXMoMTUwMDAw/KTpzdHJpcF9pY2Mo/KTpmb3JtYXQod2Vi/cCkvU2ltcGx5LVJl/Y2lwZXMtUm90aS1N/RVRIT0QtMjAtYTU3/MmM1Y2NiMTY0NGFj/NGI3ZmJjNzgzM2Ix/MzlmNzEuanBn',
+  }
+  if (itemMap[item.name]) {
+    const fallback = categoryMap[item.category] || categoryMap.Starters
+    return { primary: itemMap[item.name], fallback }
+  }
+
+  const primary =
+    categoryMap[item.category] ||
+    'https://images.unsplash.com/photo-1543352634-99a5d6f0c7e1?auto=format&fit=crop&w=1200&q=80'
+  return { primary, fallback: primary }
+}
 const line = (a, b) => `<div class="line"><div>${a}</div><div class="flex">${b}</div></div>`
 const metric = (label, n, sub, dark = false) =>
   `<article class="card ${dark ? 'dark' : ''}"><small>${label}</small><span class="big">${esc(n)}</span><small>${sub}</small></article>`
@@ -160,6 +264,7 @@ function stay(b, asRow = false) {
             ? btn('Check in', 'check-in', 'mini primary', b.id)
             : '') + btn('Cancel', 'cancel', 'mini', b.id)
         : btn('Check out', 'check-out', 'mini primary', b.id)
+  const slip = b.status === 'cancelled' ? '' : btn('Receipt', 'receipt', 'mini', b.id)
   if (asRow === true)
     return [
       '<strong>' + esc(b.guestName) + '</strong>',
@@ -169,12 +274,42 @@ function stay(b, asRow = false) {
       b.tableNumber ? 'T' + esc(b.tableNumber) + ' · ' + esc(b.time) : '—',
       money(b.amount),
       tag(b.status),
-      actions,
+      actions + slip,
     ]
   return line(
     `<b>${esc(b.guestName)}</b> · ${esc(b.roomNumber ? 'Room ' + b.roomNumber : 'Dining')} ${b.tableNumber ? ' · Table ' + esc(b.tableNumber) + ' at ' + esc(b.time) : ''}<small>${fmt(b.checkIn)} ${b.checkOut ? ' – ' + fmt(b.checkOut) : ''} · ${money(b.amount)} · ${esc(b.id.slice(0, 8))}</small>`,
-    tag(b.status) + actions,
+    tag(b.status) + actions + slip,
   )
+}
+// Printable booking confirmation or restaurant bill. Print CSS shows only .receipt.
+function receipt(id) {
+  const b = (state.bookings || []).find((x) => x.id === id)
+  const o = !b && (state.orders || []).find((x) => x.id === id)
+  const head = (title, when) =>
+    `<div class="receipt-head"><img src="/assets/booknfeast-logo.svg" alt=""><div><strong>BookNFeast</strong><small>${title} · ${esc(id.slice(0, 8))}</small><small>${esc(when)}</small></div></div>`
+  let body
+  if (b) {
+    const nights = b.checkOut ? (Date.parse(b.checkOut) - Date.parse(b.checkIn)) / 86400000 : 0
+    body =
+      head(b.status === 'checked-out' ? 'Stay receipt' : 'Booking confirmation', fmt(b.checkIn)) +
+      line('Guest', esc(b.guestName)) +
+      (b.roomNumber ? line('Room', esc(b.roomNumber)) + line('Stay', `${fmt(b.checkIn)} – ${fmt(b.checkOut)} · ${nights} night${nights === 1 ? '' : 's'}`) : '') +
+      (b.tableNumber ? line('Dinner', 'Table ' + esc(b.tableNumber) + ' at ' + esc(b.time)) : '') +
+      (b.party ? line('Guests', esc(b.party)) : '') +
+      line('Status', esc(b.status)) +
+      line('<b>Room total</b>', '<b>' + money(b.amount) + '</b>') +
+      '<small>Dinner reservations exclude food charges, which are billed at the table.</small>'
+  } else {
+    const subtotal = o.subtotal ?? o.items.reduce((a, i) => a + i.qty * i.price, 0)
+    body =
+      head('Restaurant bill', (o.completedAt || o.createdAt).slice(0, 16).replace('T', ' ')) +
+      line('Table', esc(o.tableNumber)) +
+      o.items.map((i) => line(esc(i.name) + ' × ' + i.qty, money(i.price * i.qty))).join('') +
+      line('Subtotal', money(subtotal)) +
+      line('Tax', money(o.tax ?? o.total - subtotal)) +
+      line('<b>Total</b>', '<b>' + money(o.total) + '</b>')
+  }
+  dialog('Receipt', `<div class="receipt">${body}</div><div class="flex no-print">${btn('Print', 'print-now', 'primary')}${btn('Close', 'close')}</div>`)
 }
 const lookup =
   '<input type="search" aria-label="Filter results" placeholder="Search these records…" id="lookup">'
@@ -303,7 +438,7 @@ const editFields = {
 // "Load older" button for records outside the 90-day window.
 const older = (kind) => `<div class="flex">${btn('Load older ' + (kind === 'bookings' ? 'bookings' : 'entries'), 'older', 'mini', kind)}<small class="muted">Showing records since ${fmt(state.since)} and newer loaded pages.</small></div>`
 function recordTable(headers, rows) {
-  return `<div class="card records"><div class="table-wrapper"><table><thead><tr>${headers.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>${rows.map((cells) => '<tr>' + cells.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('')}</tbody></table>${rows.length ? '' : empty}</div></div>`
+  return `<div class="card records"><div class="table-wrapper"><table><thead><tr>${headers.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>${rows.map((cells) => '<tr>' + cells.map((c, i) => `<td data-label="${esc(headers[i])}">` + c + '</td>').join('') + '</tr>').join('')}</tbody></table>${rows.length ? '' : empty}</div></div>`
 }
 function catalogForm() {
   const fields = {
@@ -418,7 +553,7 @@ function orders() {
   const order = (o) =>
     line(
       `<b>Table ${esc(o.tableNumber)} · ${money(o.total)}</b><small>${o.items.map((i) => esc(i.name) + ' × ' + i.qty).join(', ')}</small>`,
-      o.status === 'active' ? btn('Settle bill', 'complete', 'primary mini', o.id) : tag(o.status),
+      o.status === 'active' ? btn('Settle bill', 'complete', 'primary mini', o.id) : tag(o.status) + btn('Receipt', 'receipt', 'mini', o.id),
     )
   return (
     card(
@@ -605,6 +740,10 @@ async function action(k, v) {
       state[v].push(...rows)
       return render(page)
     }
+    case 'receipt':
+      return receipt(v)
+    case 'print-now':
+      return print()
     case 'staff-toggle': {
       const x = state.staff.find((y) => y.userId === v)
       await api('staff', { action: x.active === false ? 'activate' : 'deactivate', userId: v })
@@ -718,6 +857,8 @@ async function submit(form) {
       await api('staff', { action: 'reset', ...f })
       modal.close()
       return notice('Password reset')
+    default:
+      if (typeof siteSubmit === 'function') return siteSubmit(form.id, f)
   }
 }
 async function run(button, fn) {

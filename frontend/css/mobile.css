@@ -1,0 +1,183 @@
+/* Phone layout for both sites. Loaded last so it wins over the desktop rules. */
+@media (max-width: 760px) {
+  /* Staff top bar: one row of controls (title, mode, account) and the search box below. */
+  .topbar {
+    position: sticky;
+    flex-direction: row;
+    flex-wrap: wrap;
+    height: auto;
+    gap: 8px 10px;
+    padding: 10px 14px;
+  }
+  .topbar-left {
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 8px;
+  }
+  .page-title {
+    font-size: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-right {
+    display: contents;
+  }
+  .topbar-search {
+    order: 9;
+    flex: 1 0 100%;
+  }
+  .topbar-search kbd,
+  #command-btn {
+    display: none;
+  }
+  .topbar .btn-sm {
+    min-height: 38px;
+    padding: 0 12px;
+  }
+  .menu-toggle,
+  [data-mode-toggle] {
+    width: 40px;
+    height: 40px;
+  }
+  /* Duplicate of the top bar title. */
+  .page-header h2 {
+    font-size: 20px;
+  }
+  /* Room for the floating buttons under the last card. */
+  .page-content,
+  .site-main {
+    padding-bottom: 88px;
+  }
+  /* Stat tiles two per row, compact. */
+  .kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .kpi {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'icon' 'label' 'value' 'sub';
+    row-gap: 4px;
+    padding: 14px;
+  }
+  .kpi-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    margin-bottom: 4px;
+  }
+  .kpi-value {
+    font-size: 22px;
+    overflow-wrap: anywhere;
+  }
+  .dash-head .flex {
+    width: 100%;
+  }
+  .dash-panel {
+    padding: 16px;
+  }
+  .dash .chart-box {
+    height: 220px;
+  }
+  .room-board {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  }
+  /* Guest header: brand and account on top, the page links as a full row of tabs. */
+  .site-header {
+    gap: 10px;
+    padding: 10px 14px;
+  }
+  .site-nav {
+    order: 3;
+    flex: 1 0 100%;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .site-nav .text-link {
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .site-nav .active {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    text-decoration: none;
+  }
+  #who {
+    display: none;
+  }
+  /* Comfortable tap targets for small links and the close button. */
+  .modal-close {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .modal small .text-link,
+  .site-footer .text-link {
+    display: inline-block;
+    padding: 8px 2px;
+  }
+  /* Dialogs use the full width and scroll inside. */
+  .modal {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+  /* Guest hero and Ask Feast: smaller so they cover less of the page. */
+  .landing-hero .hero-eyebrow {
+    letter-spacing: 0.06em;
+    font-size: 11px;
+  }
+  .landing-hero {
+    padding: 96px 18px 18px;
+  }
+  .ask-feast {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  /* Record tables become one card per row, each value with its column name. */
+  .records table,
+  .records tbody,
+  .records tr,
+  .records td {
+    display: block;
+    width: 100%;
+  }
+  .records thead {
+    display: none;
+  }
+  .records tr {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .records td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 4px 0;
+    border: 0;
+    text-align: right;
+  }
+  .records td::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    text-align: left;
+  }
+  .records td:first-child {
+    font-weight: 700;
+  }
+  .records tr[hidden] {
+    display: none;
+  }
+  /* Staff theme button sits bottom right, away from the sidebar's account block. */
+  html[data-site='staff'] .appearance-fab {
+    left: auto;
+    right: 16px;
+  }
+}

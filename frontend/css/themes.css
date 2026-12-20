@@ -1,0 +1,295 @@
+/* BookNFeast themes. themes.js sets data-theme, data-mode (light|dark), data-font,
+   data-size, data-motion and data-contrast on <html> before the page draws.
+   Each theme gives a palette; the block at the end maps it onto the variables style.css uses. */
+html[data-theme='tandoori-sunset'][data-mode='light'] {
+  --c-primary: #B64A2B;
+  --c-secondary: #E87838;
+  --c-highlight: #E9AC45;
+  --c-bg: #FFF9F1;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #F7EBDD;
+  --c-heading: #2D1B16;
+  --c-text: #51443D;
+  --c-muted: #786358;
+  --c-line: #EAD8C8;
+  --c-footer: #211713;
+  --on-accent: #FFFFFF;
+}
+html[data-theme='tandoori-sunset'][data-mode='dark'] {
+  --c-primary: #F08A5D;
+  --c-secondary: #E87838;
+  --c-highlight: #E9AC45;
+  --c-bg: #17110E;
+  --c-surface: #211814;
+  --c-surface-alt: #2B201A;
+  --c-heading: #F8EDE3;
+  --c-text: #D8C7BA;
+  --c-muted: #A8968A;
+  --c-line: #3A2C24;
+  --c-footer: #0F0A08;
+  --on-accent: #14100C;
+}
+html[data-theme='royal-saffron'][data-mode='light'] {
+  --c-primary: #9A3412;
+  --c-secondary: #C2410C;
+  --c-highlight: #D4A017;
+  --c-bg: #FFFBEB;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #FEF3C7;
+  --c-heading: #451A03;
+  --c-text: #69452D;
+  --c-muted: #7A5B3E;
+  --c-line: #E9D6AD;
+  --c-footer: #291A0D;
+  --on-accent: #FFFFFF;
+}
+html[data-theme='royal-saffron'][data-mode='dark'] {
+  --c-primary: #F0A04B;
+  --c-secondary: #EA7A3A;
+  --c-highlight: #D4A017;
+  --c-bg: #16110A;
+  --c-surface: #201810;
+  --c-surface-alt: #2A2016;
+  --c-heading: #FBF1DC;
+  --c-text: #DCCBA9;
+  --c-muted: #A8987A;
+  --c-line: #3B2F1F;
+  --c-footer: #0E0A05;
+  --on-accent: #14100C;
+}
+html[data-theme='olive-garden'][data-mode='light'] {
+  --c-primary: #405A3D;
+  --c-secondary: #66805C;
+  --c-highlight: #C69A54;
+  --c-bg: #F7F8F2;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #E8EDDF;
+  --c-heading: #202D20;
+  --c-text: #465447;
+  --c-muted: #5F6E5F;
+  --c-line: #D6DFCF;
+  --c-footer: #17241A;
+  --on-accent: #FFFFFF;
+}
+html[data-theme='olive-garden'][data-mode='dark'] {
+  --c-primary: #9DBB8E;
+  --c-secondary: #7E9C70;
+  --c-highlight: #C69A54;
+  --c-bg: #0F1510;
+  --c-surface: #172019;
+  --c-surface-alt: #1F2A21;
+  --c-heading: #EAF0E4;
+  --c-text: #C6D0C2;
+  --c-muted: #93A08F;
+  --c-line: #2C3A2E;
+  --c-footer: #0A0F0B;
+  --on-accent: #14100C;
+}
+html[data-theme='ocean-blue'][data-mode='light'] {
+  --c-primary: #2563EB;
+  --c-secondary: #0EA5E9;
+  --c-highlight: #14B8A6;
+  --c-bg: #F5F9FF;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #E8F1FF;
+  --c-heading: #0F172A;
+  --c-text: #475569;
+  --c-muted: #5B677A;
+  --c-line: #DCE6F5;
+  --c-footer: #0B1930;
+  --on-accent: #FFFFFF;
+}
+html[data-theme='ocean-blue'][data-mode='dark'] {
+  --c-primary: #60A5FA;
+  --c-secondary: #38BDF8;
+  --c-highlight: #2DD4BF;
+  --c-bg: #0B1220;
+  --c-surface: #111A2C;
+  --c-surface-alt: #17233A;
+  --c-heading: #F1F5F9;
+  --c-text: #CBD5E1;
+  --c-muted: #94A3B8;
+  --c-line: #24324A;
+  --c-footer: #070C16;
+  --on-accent: #14100C;
+}
+html[data-theme='rosewood'][data-mode='light'] {
+  --c-primary: #9F3653;
+  --c-secondary: #BE526D;
+  --c-highlight: #D8A267;
+  --c-bg: #FFF7F8;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #F9E7EB;
+  --c-heading: #401D29;
+  --c-text: #62434D;
+  --c-muted: #7B5B66;
+  --c-line: #EFD5DC;
+  --c-footer: #2C1420;
+  --on-accent: #FFFFFF;
+}
+html[data-theme='rosewood'][data-mode='dark'] {
+  --c-primary: #E8829C;
+  --c-secondary: #D86A86;
+  --c-highlight: #D8A267;
+  --c-bg: #170D11;
+  --c-surface: #21141A;
+  --c-surface-alt: #2B1A22;
+  --c-heading: #FBEAEF;
+  --c-text: #DCC3CA;
+  --c-muted: #A88E96;
+  --c-line: #3D2630;
+  --c-footer: #0F080B;
+  --on-accent: #14100C;
+}
+html[data-theme='mocha-latte'][data-mode='light'] {
+  --c-primary: #795548;
+  --c-secondary: #A47148;
+  --c-highlight: #D5A870;
+  --c-bg: #FAF6F1;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #EFE3D6;
+  --c-heading: #3E2723;
+  --c-text: #654D43;
+  --c-muted: #735D52;
+  --c-line: #E5D6C7;
+  --c-footer: #251A16;
+  --on-accent: #FFFFFF;
+}
+html[data-theme='mocha-latte'][data-mode='dark'] {
+  --c-primary: #C9A27E;
+  --c-secondary: #B98A5E;
+  --c-highlight: #D5A870;
+  --c-bg: #14100D;
+  --c-surface: #1D1713;
+  --c-surface-alt: #261E19;
+  --c-heading: #F4EBE3;
+  --c-text: #D4C6BA;
+  --c-muted: #A39389;
+  --c-line: #362B24;
+  --c-footer: #0C0907;
+  --on-accent: #14100C;
+}
+html[data-theme='midnight-luxury'][data-mode='light'] {
+  --c-primary: #8A6A2A;
+  --c-secondary: #A07A35;
+  --c-highlight: #C89B50;
+  --c-bg: #F8F5EE;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #EFE9DC;
+  --c-heading: #17171A;
+  --c-text: #3D3B37;
+  --c-muted: #66625A;
+  --c-line: #E3DCCB;
+  --c-footer: #111214;
+  --on-accent: #FFFFFF;
+}
+html[data-theme='midnight-luxury'][data-mode='dark'] {
+  --c-primary: #E2B96A;
+  --c-secondary: #C89B50;
+  --c-highlight: #F4D69B;
+  --c-bg: #111214;
+  --c-surface: #1C1D20;
+  --c-surface-alt: #25262A;
+  --c-heading: #F8F4EB;
+  --c-text: #D0CDC7;
+  --c-muted: #9C9890;
+  --c-line: #36373B;
+  --c-footer: #090A0C;
+  --on-accent: #14100C;
+}
+html[data-theme='amethyst'][data-mode='light'] {
+  --c-primary: #6D4AC7;
+  --c-secondary: #8B5CF6;
+  --c-highlight: #D4A373;
+  --c-bg: #FAF8FF;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #EEE9FA;
+  --c-heading: #271D3F;
+  --c-text: #594E6E;
+  --c-muted: #6E6485;
+  --c-line: #E4DCF4;
+  --c-footer: #181126;
+  --on-accent: #FFFFFF;
+}
+html[data-theme='amethyst'][data-mode='dark'] {
+  --c-primary: #A78BFA;
+  --c-secondary: #8B5CF6;
+  --c-highlight: #D4A373;
+  --c-bg: #110D1C;
+  --c-surface: #1A1528;
+  --c-surface-alt: #231C35;
+  --c-heading: #F1ECFC;
+  --c-text: #CFC7E2;
+  --c-muted: #9D93B5;
+  --c-line: #312845;
+  --c-footer: #0A0712;
+  --on-accent: #14100C;
+}
+html[data-theme] {
+  --accent: var(--c-primary);
+  --accent-2: var(--c-secondary);
+  --gold: var(--c-highlight);
+  --gold-light: color-mix(in srgb, var(--c-highlight) 55%, var(--c-surface));
+  --blue: var(--c-primary);
+  --purple: var(--c-primary);
+  --bg-base: var(--c-bg);
+  --bg-surface: var(--c-surface);
+  --bg-card: color-mix(in srgb, var(--c-surface) 94%, transparent);
+  --bg-card-hover: var(--c-surface-alt);
+  --border: var(--c-line);
+  --border-strong: color-mix(in srgb, var(--c-heading) 24%, transparent);
+  --text-primary: var(--c-heading);
+  --text-secondary: var(--c-text);
+  --text-muted: var(--c-muted);
+  --footer: var(--c-footer);
+  --shadow: 0 18px 44px color-mix(in srgb, var(--c-footer) 16%, transparent);
+  --shadow-soft: 0 10px 24px color-mix(in srgb, var(--c-footer) 12%, transparent);
+  --font-heading: 'Sora', 'Segoe UI', sans-serif;
+  --font-body: 'Manrope', 'Segoe UI', sans-serif;
+  color-scheme: light;
+}
+html[data-mode='dark'] {
+  --green: #34d399;
+  --red: #fb7185;
+  --orange: #fbbf24;
+  --shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  --shadow-soft: 0 10px 24px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+html[data-font='elegant'] {
+  --font-heading: 'Playfair Display', Georgia, serif;
+}
+html[data-font='classic'] {
+  --font-heading: Georgia, 'Times New Roman', serif;
+  --font-body: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+/* shortcut: zoom scales the px-based layout; switch to rem units if text size needs finer control. */
+html[data-size='compact'] body {
+  zoom: 0.92;
+}
+html[data-size='large'] body {
+  zoom: 1.12;
+}
+html[data-contrast='high'] {
+  --text-muted: var(--c-text);
+  --text-secondary: var(--c-heading);
+  --border: color-mix(in srgb, var(--c-heading) 45%, transparent);
+}
+html[data-contrast='high'] :focus-visible {
+  outline: 3px solid var(--c-heading) !important;
+  outline-offset: 2px;
+}
+html[data-motion='reduced'] *,
+html[data-motion='reduced'] *::before,
+html[data-motion='reduced'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+/* Only while switching: colours fade instead of jumping. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, fill 0.25s ease !important;
+}
