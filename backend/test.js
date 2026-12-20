@@ -1,0 +1,175 @@
+const assert = require('node:assert/strict')
+const sandbox = require('./sandbox')
+const { once } = require('events')
+async function run() {
+  const rs = await sandbox()
+  process.env.BNF_ADMIN_PASSWORD = 'local-test-only-pass'
+  const { initialize, getDb, close } = require('./db')
+  const app = require('./server')
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const root = 'http://127.0.0.1:' + server.address().port
+  try {
+    for (const mode of ['live', 'demo']) {
+      await initialize(mode)
+      await initialize(mode)
+    }
+    function client(mode) {
+      let cookie = ''
+      return async (path, body, status = 200) => {
+        const r = await fetch(root + '/api/' + mode + '/' + path, {
+          method: body ? 'POST' : 'GET',
+          headers: { cookie, 'x-bnf-mode': mode, 'Content-Type': 'application/json' },
+          body: body ? JSON.stringify(body) : undefined,
+        })
+        if (r.headers.get('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0]
+        const data = await r.json()
+        if (status) assert.equal(r.status, status, path + ': ' + JSON.stringify(data).slice(0, 140))
+        return status ? data : r.status
+      }
+    }
+    const live = client('live'),
+      staff = client('demo'),
+      guest = client('demo'),
+      service = client('demo')
+    await live('login', { username: 'admin', password: process.env.BNF_ADMIN_PASSWORD })
+    await staff('login', { as: 'manager' })
+    await guest('login', { as: 'guest' })
+    await service('login', { as: 'service' })
+    assert.equal((await live('state')).rooms.length, 0)
+    await live('catalog', {
+      collection: 'rooms',
+      number: '900',
+      type: 'King',
+      capacity: 2,
+      pricePerNight: 5000,
+    })
+    await initialize('live')
+    assert.equal((await live('state')).rooms.length, 1)
+    assert.equal((await guest('state')).report, undefined)
+    assert.equal((await service('state')).report, undefined)
+    const { today, add } = require('./time')
+    const day = add(today(), 8)
+    const req = { kind: 'both', party: 2, checkIn: day, checkOut: add(day, 2), guestName: 'Demo test' }
+    const options = await staff('options', req)
+    const roomId = options.rooms[0].id,
+      tableId = options.dining[0].id
+    Object.assign(req, { roomId, tableId, time: options.dining[0].time })
+    const a = await staff('preview', req),
+      b = await guest('preview', { ...req, roomId: options.rooms[1].id })
+    await live('confirm', { id: a.id }, 409)
+    await guest('confirm', { id: a.id }, 409)
+    assert.equal((await staff('options', req)).rooms.length, options.rooms.length)
+    const results = await Promise.all([staff('confirm', { id: a.id }, 0), guest('confirm', { id: b.id }, 0)])
+    assert.deepEqual([...results].sort(), [200, 409])
+    const winner = results[0] === 200 ? staff : guest,
+      id = winner === staff ? a.id : b.id
+    await winner('confirm', { id })
+    assert.equal((await staff('options', req)).rooms.length, options.rooms.length - 1)
+    const saved = (await staff('state')).bookings.filter((x) => x.checkIn === day)
+    assert.equal(saved.length, 1)
+    assert.equal((await guest('state')).bookings.length, winner === guest ? 1 : 0)
+    const db = await getDb('demo')
+    assert.equal(await db.collection('claims').countDocuments({ bookingId: id }), 3)
+    assert.equal(
+      (await staff('options', { ...req, checkIn: req.checkOut, checkOut: add(day, 3) })).rooms.length,
+      options.rooms.length,
+    )
+    const cancel = await staff('preview', { kind: 'cancel', id })
+    await staff('confirm', { id: cancel.id })
+    assert.equal(await db.collection('claims').countDocuments({ bookingId: id }), 0)
+    console.log(
+      'PASS isolated databases, role filtering, competing approvals, idempotency, checkout turnover, cancellation',
+    )
+    await guest('preview', { kind: 'order', tableId, items: [] }, 403)
+    const expiring = {
+      kind: 'room',
+      checkIn: day,
+      checkOut: add(day, 1),
+      guestName: 'Sample guest',
+      party: 1,
+      roomId,
+    }
+    const old = await staff('preview', expiring)
+    await db.collection('rooms').updateOne({ id: roomId }, { $inc: { pricePerNight: 100 } })
+    await staff('confirm', { id: old.id }, 409)
+    await staff('options', { ...req, party: 0 }, 400)
+    assert.equal((await staff('options', { ...req, party: 9 })).rooms.length, 0)
+    const checkIn = await staff('assistant', { message: 'Check in room 105' })
+    assert.equal(checkIn.action, 'review')
+    const stay = await staff('preview', checkIn.fields)
+    await staff('confirm', { id: stay.id })
+    const checkout = await staff('preview', { kind: 'check-out', id: checkIn.fields.id })
+    await staff('confirm', { id: checkout.id })
+    assert.ok((await staff('state')).bookings.find((b) => b.id === checkIn.fields.id).checkedOutAt)
+    const liveGuest = client('live')
+    await liveGuest('login', { register: true, username: 'visiting', password: 'local-only-guest' })
+    const liveRoom = (await liveGuest('options', expiring)).rooms[0]
+    const signed = await liveGuest('preview', { ...expiring, roomId: liveRoom.id })
+    await liveGuest('confirm', { id: signed.id })
+    assert.equal((await liveGuest('state')).bookings.length, 1)
+    await liveGuest('logout', {})
+    await liveGuest('state', undefined, 401)
+    console.log('PASS repricing, guest registration, capacity, assistant check-in, checkout and sign-out')
+    const before = await staff('state')
+    assert.ok(before.report.anomalies.length && before.report.forecast[0].dishes.length)
+    const preview = await service('preview', {
+      kind: 'order',
+      tableId,
+      items: [{ menuId: before.menuItems[0].id, qty: 2 }],
+    })
+    await service('confirm', { id: preview.id })
+    const active = await staff('state')
+    assert.equal(active.tables.find((t) => t.id === tableId).status, 'occupied')
+    assert.deepEqual(before.report.recent, active.report.recent)
+    const settle = await service('preview', { kind: 'complete', id: preview.id })
+    await service('confirm', { id: settle.id })
+    assert.equal((await staff('state')).tables.find((t) => t.id === tableId).status, 'available')
+    const msg = await staff('assistant', { message: 'weekly revenue' })
+    assert.equal(msg.engine, 'Built-in')
+    assert.ok(
+      msg.message.includes(before.report.recent.reduce((s, r) => s + r.total, 0).toLocaleString('en-IN')),
+    )
+    const { answer } = require('./insights')
+    const original = global.fetch
+    try {
+      process.env.GROQ_API_KEY = 'test-placeholder'
+      let payload = ''
+      global.fetch = async (url, opts) => {
+        payload = opts.body
+        return { ok: false, status: 429 }
+      }
+      const response = await answer('Book a room for Priya 9988112233', before, before.user)
+      assert.ok(
+        payload &&
+          !payload.includes('Priya') &&
+          !payload.includes('priya') &&
+          !payload.includes('9988112233'),
+      )
+      assert.equal(response.engine, 'Built-in')
+      global.fetch = async () => ({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: 'revenue' } }] }),
+      })
+      const cloud = await answer('weekly revenue', before, before.user)
+      assert.equal(cloud.engine, 'Cloud')
+      assert.equal(cloud.message, msg.message)
+    } finally {
+      global.fetch = original
+      process.env.GROQ_API_KEY = ''
+    }
+    console.log('PASS dining, sales, analytics, chat parity, simulated quota fallback and private fields')
+    if (process.env.BROWSER_TEST || process.argv.includes('--browser')) {
+      await require('./browser-test')(root)
+      await require('./browser-test')(root,true)
+    }
+  } finally {
+    server.close()
+    await close()
+    await rs.stop()
+  }
+}
+run().catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})
