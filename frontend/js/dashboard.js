@@ -5,270 +5,127 @@
 let revenueChart = null;
 let occupancyChart = null;
 
+// Role dashboards for the staff app: manager, front desk and restaurant share one layout.
+const dashIcon = {
+  money: '<path d="M3 7h18v10H3z"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>',
+  bed: '<path d="M3 18v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M3 14h18M7 9V6h4v3"/>',
+  arrive: '<path d="M15 3h4v18h-4M10 17l5-5-5-5M15 12H3"/>',
+  leave: '<path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/>',
+  order: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
+  table: '<path d="M4 9h16M6 9v10M18 9v10M8 5h8"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  dish: '<path d="M4 15h16a8 8 0 0 0-16 0zM2 18h20M12 7V5"/>',
+  alert: '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',
+  ok: '<path d="M20 6 9 17l-5-5"/>',
+}
+const svg = (k) =>
+  `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dashIcon[k]}</svg>`
+// A stat tile; with a target page it becomes a link to that page.
+const kpi = (icon, label, value, sub, to, tone = 'accent') =>
+  `<${to ? `button type="button" data-act="nav" data-value="${to}"` : 'div'} class="kpi kpi-${tone}"><span class="kpi-icon">${svg(icon)}</span><span class="kpi-label">${label}</span><strong class="kpi-value">${value}</strong><span class="kpi-sub">${sub}</span></${to ? 'button' : 'div'}>`
+const panel = (title, sub, body, cl = '') =>
+  `<section class="dash-panel ${cl}"><header><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}</header>${body}</section>`
+function dashHead(title, actions) {
+  const h = Number(new Date().toLocaleString('en-IN', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }))
+  const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+  return `<div class="dash-head"><div><p class="dash-date">${new Date(state.today + 'T00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} · ${title}</p>
+  <h2>${hello}, ${esc(state.user.username)}</h2></div><div class="flex">${actions}${btn('Refresh', 'refresh', 'secondary mini')}</div></div>`
+}
+// Today's arrivals, departures and dinner seatings in time order.
+function todayTimeline() {
+  const t = state.today
+  const tableNo = (id) => state.tables.find((x) => x.id === id)?.number
+  const rows = [
+    ...state.bookings.filter((b) => b.roomId && b.status === 'confirmed' && b.checkIn === t).map((b) => ['14:00', 'arrive', `${esc(b.guestName)} arrives`, `Room ${esc(b.roomNumber)}`]),
+    ...state.bookings.filter((b) => b.status === 'checked-in' && b.checkOut <= t).map((b) => ['11:00', 'leave', `${esc(b.guestName)} checks out`, `Room ${esc(b.roomNumber)}`]),
+    ...state.reservations.filter((r) => r.status === 'confirmed' && r.date === t).map((r) => [r.time, 'dish', `Dinner for ${r.party}`, `Table ${esc(tableNo(r.tableId))}`]),
+  ].sort((a, b) => a[0].localeCompare(b[0]))
+  return rows.length
+    ? `<ol class="timeline">${rows.map(([time, icon, what, where]) => `<li><time>${esc(time)}</time><span class="timeline-icon">${svg(icon)}</span><div><strong>${what}</strong><small>${where}</small></div></li>`).join('')}</ol>`
+    : `<p class="dash-empty">${svg('ok')} Nothing scheduled for today.</p>`
+}
+function attention() {
+  const s = getOperationalSnapshot()
+  const active = state.orders.filter((o) => o.status === 'active').length
+  const items = [
+    [s.confirmedBookings, 'check-ins due today', 'bookings', 'arrive'],
+    [s.maintenanceRooms, `room${s.maintenanceRooms === 1 ? '' : 's'} in maintenance`, 'rooms', 'alert'],
+    [active, `open bill${active === 1 ? '' : 's'} in the restaurant`, 'orders', 'order'],
+    [s.reservedTables, 'tables reserved tonight', 'tables', 'table'],
+  ].filter(([n]) => n)
+  return items.length
+    ? `<ul class="attention">${items.map(([n, what, to, icon]) => `<li><button type="button" data-act="nav" data-value="${to}"><span class="timeline-icon">${svg(icon)}</span><strong>${n}</strong> ${what}<span aria-hidden="true">→</span></button></li>`).join('')}</ul>`
+    : `<p class="dash-empty">${svg('ok')} All clear.</p>`
+}
+// Every room as a small tile, coloured by status.
+function roomBoard() {
+  const rooms = records('rooms').slice().sort((a, b) => String(a.number).localeCompare(String(b.number), 'en', { numeric: true }))
+  if (!rooms.length) return '<p class="dash-empty">No rooms yet.</p>'
+  const counts = ['available', 'occupied', 'maintenance'].map((k) => `<span class="legend legend-${k}">${rooms.filter((r) => r.status === k).length} ${k}</span>`).join('')
+  return `<div class="room-board">${rooms.map((r) => `<span class="room-tile room-${esc(r.status)}" title="Room ${esc(r.number)} · ${esc(r.type)} · ${esc(r.status)}">${esc(r.number)}</span>`).join('')}</div><div class="legend-row">${counts}</div>`
+}
 function renderDashboard(container) {
-  const rooms    = records('rooms');
-  const bookings = records('bookings');
-  const orders   = records('orders');
-  const guests   = records('guests');
-  const staff    = records('staff');
-  const menu     = records('menuItems');
-
-  const totalRooms    = rooms.length;
-  const occupiedRooms = rooms.filter(r => r.status === 'occupied').length;
-  const availRooms    = rooms.filter(r => r.status === 'available').length;
-  const occupancyPct  = totalRooms ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
-
-  const hotelRevenue = bookings
-    .filter(b => b.status === 'checked-out')
-    .reduce((s, b) => s + (b.amount || 0), 0);
-
-  const restRevenue = orders
-    .filter(o => o.status === 'completed')
-    .reduce((s, o) => s + (o.total || 0), 0);
-
-  const totalRevenue = hotelRevenue + restRevenue;
-  const activeOrders = orders.filter(o => o.status === 'active').length;
-  const todayBookings = bookings.filter(b => {
-    return b.createdAt && b.createdAt.slice(0, 10) === state.today;
-  }).length;
-  const snapshot = getOperationalSnapshot();
-  const completedOrders = orders.filter(o => o.status === 'completed').length;
-  const activeBookings = bookings.filter(b => ['confirmed', 'checked-in'].includes(b.status)).length;
-  const revenueMixTotal = Math.max(hotelRevenue + restRevenue, 1);
-  const hotelMix = Math.round((hotelRevenue / revenueMixTotal) * 100);
-  const restaurantMix = Math.round((restRevenue / revenueMixTotal) * 100);
-  const floorGroups = rooms.reduce((acc, room) => {
-    const floor = room.floor || 'Unassigned';
-    if (!acc[floor]) acc[floor] = [];
-    acc[floor].push(room);
-    return acc;
-  }, {});
-  const serviceQueue = [
-    { label: 'Confirmed check-ins', value: snapshot.confirmedBookings, detail: 'Front desk priority', level: snapshot.confirmedBookings > 2 ? 'high' : 'normal' },
-    { label: 'Active restaurant orders', value: activeOrders, detail: 'Kitchen and service flow', level: activeOrders > 3 ? 'high' : 'normal' },
-    { label: 'Maintenance rooms', value: snapshot.maintenanceRooms, detail: 'Housekeeping follow-up', level: snapshot.maintenanceRooms ? 'warn' : 'normal' },
-    { label: 'Reserved tables', value: snapshot.reservedTables, detail: 'Dining room readiness', level: snapshot.reservedTables > 2 ? 'warn' : 'normal' }
-  ];
-  const insights = [
-    snapshot.occupancy >= 70
-      ? 'Occupancy is strong. Keep one deluxe or suite room ready for walk-in upgrades.'
-      : 'Occupancy has room to grow. Consider a weekday room + dinner offer.',
-    activeOrders > 0
-      ? 'Restaurant demand is active. Monitor completed order turnaround from the Orders page.'
-      : 'No active orders right now. This is a good window to update menu availability.',
-    snapshot.maintenanceRooms
-      ? `${snapshot.maintenanceRooms} room needs maintenance clearance before peak check-in time.`
-      : 'No rooms are blocked for maintenance. Room inventory is clean.'
-  ];
-
-  container.innerHTML = `
-    <div class="page-hero" style="background-image:url('https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1800&q=80');">
-      <div class="hero-content">
-        <div class="hero-eyebrow">Hotel & Restaurant Overview</div>
-        <div class="hero-title">Welcome back, ${esc(state.user.username)}</div>
-        <div class="hero-text">Track occupancy, bookings, and dining performance in real time with a unified command center.</div>
-        <div class="hero-actions">
-          <button class="btn btn-primary btn-sm hero-action" data-page="book">+ New Booking</button>
-          <button class="btn btn-secondary btn-sm hero-action" data-page="reports">View Reports</button>
-        </div>
-        <div class="hero-highlights">
-          <div class="hero-chip">${occupancyPct}% Rooms Occupied</div>
-          <div class="hero-chip">${money(totalRevenue)} Revenue</div>
-          <div class="hero-chip">${activeOrders} Active Orders</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Stats Grid -->
-    <div class="stats-grid">
-      <div class="stat-card gold">
-        <div class="stat-icon">💰</div>
-        <div class="stat-value">${money(totalRevenue)}</div>
-        <div class="stat-label">Revenue · last 90 days</div>
-        <div class="stat-change up">↑ Hotel + Restaurant</div>
-      </div>
-      <div class="stat-card blue">
-        <div class="stat-icon">🛏️</div>
-        <div class="stat-value">${availRooms}<span style="font-size:1rem;color:var(--text-muted)">/${totalRooms}</span></div>
-        <div class="stat-label">Rooms Available</div>
-        <div class="stat-change ${occupancyPct > 60 ? 'up' : 'down'}">${occupancyPct}% Occupied</div>
-      </div>
-      <div class="stat-card green">
-        <div class="stat-icon">👤</div>
-        <div class="stat-value">${guests.length}</div>
-        <div class="stat-label">Total Guests</div>
-        <div class="stat-change up">↑ ${todayBookings} bookings today</div>
-      </div>
-      <div class="stat-card purple">
-        <div class="stat-icon">🧾</div>
-        <div class="stat-value">${activeOrders}</div>
-        <div class="stat-label">Active Orders</div>
-        <div class="stat-change up">Restaurant floor</div>
-      </div>
-      <div class="stat-card red">
-        <div class="stat-icon">👥</div>
-        <div class="stat-value">${staff.length}</div>
-        <div class="stat-label">Total Staff</div>
-        <div class="stat-change up">${menu.length} menu items</div>
-      </div>
-    </div>
-
-    <!-- Charts Row -->
-    <div class="grid-2" style="margin-bottom:20px;">
-      <div class="card">
-        <div class="card-title">Revenue — Last 7 Days</div>
-        <div class="card-subtitle" style="margin-bottom:16px;">Hotel + Restaurant combined</div>
-        <div class="chart-box"><canvas id="revenue-chart"></canvas></div>
-      </div>
-      <div class="card">
-        <div class="card-title">Room Occupancy</div>
-        <div class="card-subtitle" style="margin-bottom:16px;">Current status breakdown</div>
-        <div class="chart-box"><canvas id="occupancy-chart"></canvas></div>
-      </div>
-    </div>
-
-    <!-- Bottom Row -->
-    <div class="grid-2">
-      <div class="card">
-        <div class="card-title" style="margin-bottom:14px;">Recent Activity</div>
-        <div class="activity-feed" id="activity-feed"></div>
-      </div>
-      <div class="card">
-        <div class="card-title" style="margin-bottom:14px;">Upcoming Check-ins</div>
-        <div id="upcoming-checkins"></div>
-      </div>
-    </div>
-
-    <div class="ops-grid">
-      <section class="ops-panel ops-panel-wide">
-        <div class="ops-panel-head">
-          <div>
-            <h3>Operations Intelligence</h3>
-            <p>Live pressure points across hotel and restaurant workflows</p>
-          </div>
-        </div>
-        <div class="ops-split">
-          <div class="revenue-mix">
-            <div class="mix-row">
-              <span>Hotel revenue</span>
-              <strong>${money(hotelRevenue)}</strong>
-            </div>
-            <div class="mix-bar"><span style="width:${hotelMix}%"></span></div>
-            <div class="mix-row">
-              <span>Restaurant revenue</span>
-              <strong>${money(restRevenue)}</strong>
-            </div>
-            <div class="mix-bar restaurant"><span style="width:${restaurantMix}%"></span></div>
-            <div class="mix-note">${completedOrders} completed orders · ${activeBookings} active bookings</div>
-          </div>
-          <div class="insight-list">
-            ${insights.map(text => `<div class="insight-item"><span>◆</span><p>${text}</p></div>`).join('')}
-          </div>
-        </div>
-      </section>
-
-      <section class="ops-panel">
-        <div class="ops-panel-head">
-          <div>
-            <h3>Floor Health</h3>
-            <p>Room status by floor</p>
-          </div>
-        </div>
-        <div class="floor-stack">
-          ${Object.entries(floorGroups).map(([floor, floorRooms]) => {
-            const occupied = floorRooms.filter(r => r.status === 'occupied').length;
-            const blocked = floorRooms.filter(r => r.status === 'maintenance').length;
-            const pct = floorRooms.length ? Math.round((occupied / floorRooms.length) * 100) : 0;
-            return `
-              <div class="floor-row">
-                <div class="floor-meta">
-                  <strong>Floor ${esc(floor)}</strong>
-                  <span>${occupied}/${floorRooms.length} occupied · ${blocked} blocked</span>
-                </div>
-                <div class="floor-meter"><span style="width:${pct}%"></span></div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </section>
-
-      <section class="ops-panel">
-        <div class="ops-panel-head">
-          <div>
-            <h3>Service Queue</h3>
-            <p>Tasks needing manager attention</p>
-          </div>
-        </div>
-        <div class="queue-list">
-          ${serviceQueue.map(item => `
-            <button class="queue-item ${item.level}">
-              <span>${item.value}</span>
-              <div>
-                <strong>${item.label}</strong>
-                <small>${item.detail}</small>
-              </div>
-            </button>
-          `).join('')}
-        </div>
-      </section>
-    </div>
-  `;
-
-  renderActivityFeed();
-  renderUpcomingCheckins(bookings, rooms);
-  initCharts(rooms, bookings, orders);
-  container.querySelectorAll('.hero-action').forEach(btn =>
-    btn.addEventListener('click', () => navigate(btn.dataset.page))
-  );
+  const rooms = records('rooms'), bookings = records('bookings'), orders = records('orders')
+  const occupied = rooms.filter((r) => r.status === 'occupied').length
+  const pct = rooms.length ? Math.round((occupied * 100) / rooms.length) : 0
+  const hotel = bookings.filter((b) => b.status === 'checked-out').reduce((n, b) => n + (b.amount || 0), 0)
+  const dining = orders.filter((o) => o.status === 'completed').reduce((n, o) => n + (o.total || 0), 0)
+  const mix = Math.round((hotel * 100) / Math.max(hotel + dining, 1))
+  const arrivals = getOperationalSnapshot().confirmedBookings
+  const activity = records('activity').slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6)
+  container.innerHTML = `<div class="error" role="alert"></div><div class="dash">${dashHead('Manager', btn('+ New booking', 'nav', 'primary mini', 'book'))}
+  <div class="kpi-row">
+    ${kpi('money', 'Revenue · 90 days', money(hotel + dining), `${mix}% hotel · ${100 - mix}% dining`, 'reports')}
+    ${kpi('bed', 'Occupancy', pct + '%', `${occupied} of ${rooms.length} rooms`, 'rooms', 'accent-2')}
+    ${kpi('arrive', 'Arrivals today', arrivals, 'Confirmed bookings', 'bookings', 'gold')}
+    ${kpi('order', 'Open bills', orders.filter((o) => o.status === 'active').length, 'Restaurant floor', 'orders', 'purple')}
+  </div>
+  <div class="dash-grid">
+    ${panel('Revenue', 'Last 7 days · hotel and restaurant', '<div class="chart-box"><canvas id="revenue-chart"></canvas></div>', 'span-2')}
+    ${panel('Room Occupancy', 'Right now', '<div class="chart-box"><canvas id="occupancy-chart"></canvas></div>')}
+    ${panel('Today', 'Arrivals, departures and dinner seatings', todayTimeline(), 'span-2')}
+    ${panel('Needs attention', '', attention())}
+    ${panel('Rooms', 'Every room by status', roomBoard(), 'span-2')}
+    ${panel('Recent activity', '', activity.length ? `<ul class="feed">${activity.map((a) => `<li><strong>${esc(a.kind)}</strong> by ${esc(a.actorName || 'staff')}<time>${esc(a.createdAt.slice(5, 16).replace('T', ' '))}</time></li>`).join('')}</ul>${btn('Open activity log', 'nav', 'secondary mini', 'activity')}` : '<p class="dash-empty">No activity yet.</p>')}
+  </div></div>`
+  initCharts(rooms, bookings, orders)
 }
-
-function renderActivityFeed() {
-  const feed = document.getElementById('activity-feed');
-  if (!feed) return;
-  const activities = records('activity').slice(0, 8);
-  if (!activities.length) {
-    feed.innerHTML = emptyState('📋', 'No activity yet', 'Activity will appear here');
-    return;
-  }
-  feed.innerHTML = activities.map(a => `
-    <div class="activity-item">
-      <div class="activity-dot ${a.type || 'blue'}"></div>
-      <div style="flex:1;">
-        <div>${esc(a.kind)} approved</div>
-        <div class="activity-time">${esc(a.createdAt.slice(0,16).replace("T"," "))}</div>
-      </div>
-    </div>
-  `).join('');
+function deskDashboard() {
+  const { today: t, bookings: b, rooms } = state
+  const arriving = b.filter((x) => x.roomId && x.status === 'confirmed' && x.checkIn === t)
+  const inHouse = b.filter((x) => x.status === 'checked-in')
+  const out = inHouse.filter((x) => x.checkOut <= t)
+  return `<div class="dash">${dashHead('Front desk', btn('+ New booking', 'nav', 'primary mini', 'book'))}
+  <div class="kpi-row">
+    ${kpi('bed', 'In house', inHouse.length, `of ${rooms.length} rooms`, 'bookings')}
+    ${kpi('arrive', 'Arrivals', arriving.length, 'Due today', 'bookings', 'gold')}
+    ${kpi('leave', 'Departures', out.length, 'Due by today', 'bookings', 'purple')}
+    ${kpi('ok', 'Rooms free', records('rooms').filter((r) => r.status === 'available').length, 'Ready to sell', 'rooms', 'accent-2')}
+  </div>
+  <div class="dash-grid">
+    ${panel('Today’s arrivals', '', `<div class="stack">${list(arriving, stay)}</div>`, 'span-2')}
+    ${panel('Due to check out', '', `<div class="stack">${list(out, stay)}</div>`)}
+    ${panel('Rooms', 'Every room by status', roomBoard(), 'span-2')}
+    ${panel('Currently staying', '', `<div class="stack">${list(inHouse, stay)}</div>`)}
+  </div>${calendar()}</div>`
 }
-
-function renderUpcomingCheckins(bookings, rooms) {
-  const el = document.getElementById('upcoming-checkins');
-  if (!el) return;
-  const today = state.today;
-  const upcoming = bookings
-    .filter(b => b.roomId && b.checkIn >= today && b.status === 'confirmed')
-    .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
-    .slice(0, 6);
-
-  if (!upcoming.length) {
-    el.innerHTML = emptyState('📅', 'No upcoming check-ins', 'New bookings will appear here');
-    return;
-  }
-  el.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;">` +
-    upcoming.map(b => `
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.85rem;">
-        <div>
-          <div style="font-weight:600;">${esc(b.guestName)}</div>
-          <div style="color:var(--text-muted);font-size:0.77rem;">Room ${esc(b.roomNumber)} · ${(Date.parse(b.checkOut)-Date.parse(b.checkIn))/86400000} nights</div>
-        </div>
-        <div style="text-align:right;">
-          <div style="color:var(--gold);font-weight:600;">${fmt(b.checkIn)}</div>
-          ${tag(b.status)}
-        </div>
-      </div>
-    `).join('') + `</div>`;
+function serviceDashboard() {
+  const t = state.tables.slice().sort((a, b) => String(a.number).localeCompare(String(b.number), 'en', { numeric: true })),
+    today = state.today
+  const seatings = state.reservations.filter((r) => r.status === 'confirmed' && r.date === today).sort((a, b) => a.time.localeCompare(b.time))
+  const tableNo = (id) => t.find((x) => x.id === id)?.number
+  return `<div class="dash">${dashHead('Restaurant', btn('+ New order', 'nav', 'primary mini', 'orders'))}
+  <div class="kpi-row">
+    ${kpi('table', 'Tables free', t.filter((x) => x.status === 'available').length, `of ${t.length}`, 'tables', 'accent-2')}
+    ${kpi('order', 'Active orders', state.orders.filter((o) => o.status === 'active').length, 'Open bills', 'orders')}
+    ${kpi('clock', 'Seatings today', seatings.length, 'Confirmed', null, 'gold')}
+    ${kpi('dish', 'Dishes', state.menuItems.filter((m) => m.available).length, 'Available now', 'menuItems', 'purple')}
+  </div>
+  <div class="dash-grid">
+    ${panel('Floor', 'Tap a table to take an order', `<div class="table-grid">${list(t, tableCard)}</div>`, 'span-2')}
+    ${panel('Tonight’s seatings', '', seatings.length ? `<ol class="timeline">${seatings.map((r) => `<li><time>${esc(r.time)}</time><span class="timeline-icon">${svg('dish')}</span><div><strong>Table ${esc(tableNo(r.tableId))}</strong><small>${r.party} guests</small></div></li>`).join('')}</ol>` : '<p class="dash-empty">No seatings booked today.</p>')}
+  </div>${orders()}</div>`
 }
-
 // Chart colours come from the active theme; charts redraw when it changes.
 const themeColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 const fade = (hex, a) => hex.startsWith('#') && hex.length === 7 ? `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})` : hex
@@ -332,7 +189,7 @@ function initCharts(rooms, bookings, orders) {
         labels: ['Available', 'Occupied', 'Maintenance'],
         datasets: [{
           data: [available, occupied, maintenance],
-          backgroundColor: [themeColor('--green'), themeColor('--red'), themeColor('--gold')],
+          backgroundColor: [themeColor('--green'), themeColor('--red'), themeColor('--orange')],
           borderWidth: 0,
           hoverOffset: 8
         }]
