@@ -139,6 +139,16 @@ async function full(root) {
     await see('Every room by status')
     assert.equal(await p.locator('#nav-reports').isVisible(), false)
     await shot(p, 'desk')
+    // Phone width: no sideways scroll, and record tables turn into one card per row.
+    await p.setViewportSize({ width: 390, height: 844 })
+    for (const page of ['dashboard', 'bookings', 'rooms']) {
+      await p.goto(root + '/admin/#/' + page)
+      await p.waitForLoadState('networkidle')
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), page + ' fits a phone')
+    }
+    assert.equal(await p.locator('.records thead').first().isVisible(), false)
+    await shot(p, 'desk-mobile')
+    await p.setViewportSize({ width: 1360, height: 860 })
     await click('Sign Out')
     await signIn('kitchen', 'local-only-service')
     await see('Tables free')

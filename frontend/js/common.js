@@ -387,7 +387,7 @@ const editFields = {
 // "Load older" button for records outside the 90-day window.
 const older = (kind) => `<div class="flex">${btn('Load older ' + (kind === 'bookings' ? 'bookings' : 'entries'), 'older', 'mini', kind)}<small class="muted">Showing records since ${fmt(state.since)} and newer loaded pages.</small></div>`
 function recordTable(headers, rows) {
-  return `<div class="card records"><div class="table-wrapper"><table><thead><tr>${headers.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>${rows.map((cells) => '<tr>' + cells.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('')}</tbody></table>${rows.length ? '' : empty}</div></div>`
+  return `<div class="card records"><div class="table-wrapper"><table><thead><tr>${headers.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>${rows.map((cells) => '<tr>' + cells.map((c, i) => `<td data-label="${esc(headers[i])}">` + c + '</td>').join('') + '</tr>').join('')}</tbody></table>${rows.length ? '' : empty}</div></div>`
 }
 function catalogForm() {
   const fields = {
