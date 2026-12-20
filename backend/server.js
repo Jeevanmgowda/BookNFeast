@@ -104,9 +104,24 @@ async function newHash(password) {
   )
   return bcrypt.hash(password, 12)
 }
-async function userRecord(db, username, password, role) {
+function validName(username) {
   username = clean(username).toLowerCase()
   check(/^[a-z0-9_.@-]{3,80}$/.test(username), 'Use a valid username of at least three letters')
+  return username
+}
+// Sign-in choice to the roles it accepts.
+const portals = { guest: ['guest'], manager: ['manager'], staff: ['desk', 'service'] }
+const portalOf = (role) => Object.keys(portals).find((k) => portals[k].includes(role))
+// Rename an account everywhere its username is copied.
+async function rename(db, id, username) {
+  username = validName(username)
+  await db.collection('users').updateOne({ id }, { $set: { username } })
+  await db.collection('sessions').updateMany({ id }, { $set: { username } })
+  await db.collection('staff').updateMany({ userId: id }, { $set: { name: username } })
+  return username
+}
+async function userRecord(db, username, password, role) {
+  username = validName(username)
   const user = { id: randomUUID(), username, role, hash: await newHash(password) }
   await db.collection('users').insertOne(user)
   return user
@@ -121,7 +136,7 @@ api.post(
   '/login',
   route(async (req, res) => {
     const { db } = req,
-      { username, password, register } = req.body
+      { username, password, register, portal } = req.body
     check(await db.collection('rooms').indexExists('number_1'), 'Run database setup first', 503)
     let u
     if (register) u = await userRecord(db, username, password, 'guest')
@@ -140,6 +155,9 @@ api.post(
         else await attempts.insertOne({ username: name, ...next })
       } else if (tries) await attempts.deleteOne({ username: name })
       check(ok, 'Check username and password', 401)
+      // The choice never grants a role: it only has to match the account's own.
+      if (portals[portal] && !portals[portal].includes(u.role))
+        check(false, `This is a ${{ guest: 'guest', manager: 'manager', staff: 'staff' }[portalOf(u.role)]} account. Choose ${{ guest: 'Guest', manager: 'Manager', staff: 'Staff' }[portalOf(u.role)]} to sign in.`, 403)
     }
     const stale = { expires: { $lt: new Date() } }
     await db.collection('sessions').deleteMany(stale)
@@ -192,7 +210,21 @@ api.post(
     return { ok: true }
   }),
 )
-// Manager actions on staff accounts: reset a password, or switch an account off and on.
+// Your own account: change your username (needs your password) or sign out your other devices.
+api.post(
+  '/account',
+  route(async ({ db, user, body }) => {
+    if (body.action === 'sessions') {
+      await db.collection('sessions').deleteMany({ id: user.id, sessionId: { $ne: user.sessionId } })
+      return { ok: true }
+    }
+    check(body.action === 'username')
+    const u = await db.collection('users').findOne({ id: user.id })
+    check(typeof body.current === 'string' && (await bcrypt.compare(body.current, u.hash)), 'Current password is wrong', 403)
+    return { username: await rename(db, u.id, body.username) }
+  }),
+)
+// Manager actions on staff accounts: reset a password, rename, or switch an account off and on.
 api.post(
   '/staff',
   route(async ({ db, user, body }) => {
@@ -202,6 +234,7 @@ api.post(
     const target = await db.collection('users').findOne({ id })
     check(target && target.role !== 'guest', 'Staff account not found', 404)
     if (body.action === 'reset') await db.collection('users').updateOne({ id }, { $set: { hash: await newHash(body.password) } })
+    else if (body.action === 'rename') await rename(db, id, body.username)
     else {
       check(['deactivate', 'activate'].includes(body.action))
       const active = body.action === 'activate'

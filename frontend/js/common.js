@@ -37,6 +37,7 @@ const metric = (label, n, sub, dark = false) =>
 let state,
   page = 'home',
   register = false,
+  portal = 'guest',
   timer,
   review,
   back,
@@ -59,6 +60,56 @@ const pages = {
   guests: 'Guests',
   staff: 'Staff',
   reports: 'Reports',
+  settings: 'Settings',
+}
+// One sign-in dialog for both sites. The server checks the choice against the account's role.
+const portals = {
+  guest: ['Guest', 'Book rooms and tables, and see your reservations.'],
+  manager: ['Manager', 'Rooms, menu, staff and reports.'],
+  staff: ['Staff', 'Front desk and restaurant teams.'],
+}
+function authDialog(message = '') {
+  const signup = portal === 'guest' && register
+  modal.innerHTML = `<div class="modal-header"><h2 class="modal-title" id="modal-title">${signup ? 'Create a guest account' : 'Sign in'}</h2><button aria-label="Close" class="modal-close" data-act="close">✕</button></div>
+  <div class="modal-body auth">
+    <div class="segmented" role="radiogroup" aria-label="Sign in as">${Object.entries(portals)
+      .map(([k, [name]]) => `<button type="button" role="radio" aria-checked="${k === portal}" data-act="portal" data-value="${k}">${name}</button>`)
+      .join('')}</div>
+    <p class="muted">${portals[portal][1]}</p>
+    <div class="error" role="alert">${esc(message)}</div>
+    <form id="auth" class="stack">
+      <label>Username<input id="auth-user" name="username" required autocomplete="username" ${signup ? 'minlength="3" placeholder="Choose a username"' : ''}></label>
+      <label>Password<span class="reveal"><input id="auth-pass" type="password" name="password" required autocomplete="${signup ? 'new-password" minlength="10" maxlength="72' : 'current-password'}"><button type="button" class="text-link" data-act="reveal" aria-label="Show password">Show</button></span></label>
+      ${signup ? '<small class="muted">At least 10 characters.</small>' : ''}
+    </form>
+    <small class="muted">${
+      portal === 'guest'
+        ? `${signup ? 'Already have an account?' : 'New here?'} <button type="button" class="text-link" data-act="register">${signup ? 'Sign in' : 'Create a guest account'}</button>`
+        : 'A manager creates staff accounts and resets forgotten passwords.'
+    }</small>
+  </div>
+  <div class="modal-footer"><button class="btn btn-primary" type="submit" form="auth">${signup ? 'Create account' : 'Sign in as ' + portals[portal][0]}</button></div>`
+  if (!modal.open) modal.showModal()
+  $('#auth-user').focus()
+}
+function settings() {
+  const u = state.user
+  return (
+    '<div class="settings-grid">' +
+    card(
+      'Account',
+      line('Username', `<b>${esc(u.username)}</b>`) +
+        line('Account type', esc({ manager: 'Manager', desk: 'Front desk', service: 'Restaurant', guest: 'Guest' }[u.role])) +
+        `<form id="username" class="stack">${field('New username', 'username', '', 'text', 'autocomplete="username" minlength="3" maxlength="80"')}${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}<button class="btn btn-primary">Change username</button></form>`,
+    ) +
+    card(
+      'Password',
+      `<form id="password" class="stack">${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}${field('New password', 'password', '', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<small class="muted">10 to 72 characters. Saving signs you out on your other devices.</small><button class="btn btn-primary">Save password</button></form>`,
+    ) +
+    card('Devices', `<p class="muted">Each sign-in lasts 8 hours. Left an account open on another device? Sign it out here.</p>${btn('Sign out other devices', 'sessions')}`) +
+    (manager() ? card('Staff accounts', `<p class="muted">Rename staff, reset their passwords, or switch accounts off.</p>${btn('Open Staff', 'nav', 'mini', 'staff')}`) : '') +
+    '</div>'
+  )
 }
 async function api(path, body) {
   const r = await fetch('/api/' + path, {
@@ -231,7 +282,7 @@ function catalog() {
         return cells.concat(
           off ? tag('inactive') : tag('active'),
           x.userId && x.userId !== state.user.id
-            ? btn('Reset password', 'staff-reset', 'mini', x.userId) + btn(off ? 'Activate' : 'Deactivate', 'staff-toggle', 'mini', x.userId)
+            ? btn('Rename', 'staff-rename', 'mini', x.userId) + btn('Reset password', 'staff-reset', 'mini', x.userId) + btn(off ? 'Activate' : 'Deactivate', 'staff-toggle', 'mini', x.userId)
             : '',
         )
       }),
@@ -485,10 +536,27 @@ async function action(k, v) {
       return
     case 'add':
       return catalogForm()
-    case 'password':
+    case 'portal':
+      portal = v
+      register = false
+      return authDialog()
+    case 'register':
+      register = !register
+      return authDialog()
+    case 'reveal': {
+      const input = $('#auth-pass'),
+        show = input.type === 'password'
+      input.type = show ? 'text' : 'password'
+      Object.assign(modal.querySelector('[data-act=reveal]'), { textContent: show ? 'Hide' : 'Show' }).setAttribute('aria-label', show ? 'Hide password' : 'Show password')
+      return
+    }
+    case 'sessions':
+      await api('account', { action: 'sessions' })
+      return notice('Signed out on your other devices')
+    case 'staff-rename':
       return dialog(
-        'Change password',
-        `<form id="password" class="stack">${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}${field('New password', 'password', '', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<small>Signs you out on your other devices.</small><button class="btn btn-primary">Save password</button></form>`,
+        'Rename staff account',
+        `<form id="rename" class="stack"><input type="hidden" name="userId" value="${esc(v)}">${field('New username', 'username', '', 'text', 'minlength="3" maxlength="80"')}<small>They are signed out and sign in again with the new username.</small><button class="btn btn-primary">Rename</button></form>`,
       )
     case 'staff-reset':
       return dialog(
@@ -562,7 +630,18 @@ async function submit(form) {
   const f = Object.fromEntries(new FormData(form))
   switch (form.id) {
     case 'auth':
-      return signin({ ...f, register })
+      return signin({ ...f, portal, register: portal === 'guest' && register })
+    case 'username': {
+      const r = await api('account', { action: 'username', ...f })
+      state.user.username = r.username
+      notice('Username changed to ' + r.username)
+      return render('settings')
+    }
+    case 'rename':
+      await api('staff', { action: 'rename', ...f })
+      modal.close()
+      notice('Account renamed')
+      return refresh()
     case 'catalog':
       await api('catalog', { collection: page, ...f })
       modal.close()
@@ -584,8 +663,8 @@ async function submit(form) {
       return ask(f.message)
     case 'password':
       await api('password', f)
-      modal.close()
-      return notice('Password changed')
+      notice('Password changed')
+      return render('settings')
     case 'reset':
       await api('staff', { action: 'reset', ...f })
       modal.close()

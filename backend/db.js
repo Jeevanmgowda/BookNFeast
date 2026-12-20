@@ -111,6 +111,11 @@ function database(schema) {
         const sql = `UPDATE ${table} SET doc = doc || $1::jsonb WHERE ${cond} AND _id = (SELECT _id FROM ${table} WHERE ${cond} LIMIT 1)`
         return { matchedCount: (await run(opts.session, sql, params)).count }
       },
+      async updateMany(filter, update, opts = {}) {
+        if (Object.keys(update).some((k) => k !== '$set')) throw Error('Only $set updates are supported')
+        const params = [JSON.stringify(update.$set)]
+        return { matchedCount: (await run(opts.session, `UPDATE ${table} SET doc = doc || $1::jsonb WHERE ${where(filter, params)}`, params)).count }
+      },
       async deleteOne(filter, opts = {}) {
         const params = []
         const cond = where(filter, params)
@@ -205,7 +210,8 @@ async function initialize() {
     }),
   )
   const password = process.env.BNF_ADMIN_PASSWORD
-  if (!(await db.collection('users').findOne({ username: 'admin' }))) {
+  // Any manager counts: the first admin may have been renamed.
+  if (!(await db.collection('users').findOne({ role: 'manager' }))) {
     if (!password || password.length < 12)
       throw Error('Set BNF_ADMIN_PASSWORD (12+ characters) before live initialization')
     await db.collection('users').insertOne({
