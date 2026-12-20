@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /admin
+Disallow: /api
+
+Sitemap: https://booknfeast.vercel.app/sitemap.xml

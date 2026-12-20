@@ -1,17 +1,23 @@
 # BookNFeast
 
+Live site: [booknfeast.vercel.app](https://booknfeast.vercel.app) · staff dashboard at [/admin](https://booknfeast.vercel.app/admin/).
+
 BookNFeast serves a hotel and restaurant from the same Express application. The staff workspace and guest portal share reservation checks. The API serves the HTML, CSS and JavaScript from the same origin. Use Node.js 22 or 24 and npm.
 
 ## Two sites, one server
 
 - **Guest site** at `/`: room types with prices and the menu are public. Guests create an account to search availability, book a room, a dinner table or both, and see their own reservations.
+  - A three-slide hero, a sticky header with section links (a menu drawer on phones), and room and dish detail popups.
+  - Menu search, category chips, a veg-only filter and veg / non-veg marks.
+  - Booking runs in four steps (Search, Select, Review, Confirmed). Free rooms show as photo cards with the total for the stay, and the last step shows a printable confirmation.
 - **Staff dashboard** at `/admin`: staff sign in with accounts the manager creates. Each role gets its own dashboard.
-  - **Manager:** revenue and occupancy charts, reports, staff, every catalog page, and a setup checklist until the property has rooms, tables and a menu.
+  - **Manager:** revenue and occupancy charts, reports, staff, every catalog page, and a setup checklist until the property has rooms, tables and a menu. Reports add popular dishes, weekly cancellations, room and table use and returning guests once there is enough history.
   - **Front desk:** today's arrivals and departures, guests in house, room calendar, check-in and check-out.
-  - **Restaurant:** table status, today's seatings, new orders and bill settlement.
-- Press **/** for Ask Feast and **Ctrl K** for the Command Center. Try “Book a room and dinner for two tomorrow at 8 pm”, “Check in room 105” or “Weekly revenue”. Every change is shown for review before it is saved.
+  - **Restaurant:** table status, today's seatings, new orders and bill settlement. Tables show Available, Reserved, Occupied or Maintenance, with filter chips; a manager can put a free table into maintenance.
+- Guests get **Ask Feast** quick actions (find a room, reserve a table, plan a stay and dinner, explore the menu) and a review card in the chat; nothing is booked until they confirm.
+- Staff press **/** for Ask Feast and **Ctrl K** for the Command Center. Try “Book a room and dinner for two tomorrow at 8 pm”, “Check in room 105” or “Weekly revenue”. Every change is shown for review before it is saved.
 
-A new database starts empty. There is no sample data outside the tests.
+A new database starts empty. The setup checklist has an **Add standard catalog** button that adds sample rooms by category with photos, tables, a menu with photos, guests and staff, so a fresh install can be shown straight away.
 
 ## Set up the persistent server
 
@@ -20,6 +26,8 @@ A new database starts empty. There is no sample data outside the tests.
 3. Run `npm run db:init` once from a trusted environment. It builds the tables and indexes and creates the admin account. On Vercel the first request does this automatically. Remove the bootstrap password from the runtime environment after initialization. Keep the database URI available to the server. Initialization does not rotate existing passwords.
 4. Run `npm start`. Open [the staff dashboard](http://localhost:3000/admin/) and sign in as **admin** with the initial password. Follow the setup checklist: add rooms, tables, menu items and front desk or restaurant accounts. Then share [the guest site](http://localhost:3000/) with guests.
 5. For a hosted instance, configure the same server variables and HTTPS. The Node process and static files must share an origin. Do not serve frontend/index.html directly. Use the root build and start scripts. Run initialization outside the request handler.
+
+Search engines see a title, description, Open Graph tags and Hotel/Restaurant structured data on the guest site. `robots.txt` keeps `/admin` and `/api` out of search, the staff app carries `noindex`, and `sitemap.xml` lists the guest site.
 
 The health route GET /api/health only reports that the process is up. GET /api/capabilities reports whether a database is configured and whether setup is still needed. Every other API call needs the header `X-BNF: 1`, which blocks cross-site requests.
 
@@ -56,4 +64,4 @@ The guest site is frontend/index.html with js/guest.js. The staff dashboard is f
 - **Pull requests:** every change reaches `main` through a PR that passes the `test` workflow and gets one teammate's review.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
 - **Tags:** each release on `main` is tagged `vMAJOR.MINOR.PATCH`.
-- **Deploys:** production deploys come only from `main` through the Vercel Git integration, never from a local folder, so every deploy maps to a commit.
+- **Deploys:** production deploys are built from a commit on `main` on GitHub, never from a local folder, so every deploy maps to a commit.
