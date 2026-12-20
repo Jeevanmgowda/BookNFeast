@@ -96,6 +96,13 @@ async function run() {
     })
     assert.equal(broken.status, 400)
     assert.match((await broken.json()).error, /valid JSON/)
+    // Search engines: guest page is described, staff app and API are kept out.
+    const home = await (await fetch(root + '/')).text()
+    assert.match(home, /rel="canonical"/)
+    JSON.parse(home.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])
+    assert.match(await (await fetch(root + '/admin/')).text(), /noindex/)
+    assert.match(await (await fetch(root + '/robots.txt')).text(), /Disallow: \/admin/)
+    assert.match(await (await fetch(root + '/sitemap.xml')).text(), /<urlset/)
     // Staff accounts: reset, deactivate, own password change and sign-out everywhere.
     await live('catalog', { collection: 'staff', username: 'temp', password: 'local-only-temp1', role: 'desk' })
     const tempId = (await live('state')).staff.find((x) => x.name === 'temp').userId
