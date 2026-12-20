@@ -207,6 +207,15 @@ api.post(
     return identity(u)
   }),
 )
+// The guest site asks this on every page load. It answers 200 for signed-out visitors (user: null)
+// instead of the 401 that /state gives, so a normal visit logs no error in the browser console.
+api.get(
+  '/session',
+  route(async (req) => {
+    const user = await req.db.collection('sessions').findOne({ token: hash(cookie(req)), expires: { $gt: new Date() } })
+    return user ? state({ user, db: req.db }) : { user: null }
+  }),
+)
 api.use(async (req, res, next) => {
   try {
     req.user = await req.db

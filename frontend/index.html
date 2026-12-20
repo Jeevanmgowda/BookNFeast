@@ -20,14 +20,10 @@
   <link rel="preload" as="image" href="/assets/butter-chicken.webp" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css" />
-  <link rel="stylesheet" href="/css/platform.css" />
-  <link rel="stylesheet" href="/css/themes.css" />
-  <link rel="stylesheet" href="/css/theme-widget.css" />
-  <link rel="stylesheet" href="/css/guest-landing.css" />
-  <link rel="stylesheet" href="/css/mobile.css" />
-  <link rel="stylesheet" href="/css/motion.css" />
+  <!-- Fonts load without blocking the first paint: themes.js adds this stylesheet. -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Sora:wght@500;600;700;800&display=swap" />
+  <!-- Built from style, platform, themes, theme-widget, guest-landing, mobile and motion.css by backend/build-ui.js. -->
+  <link rel="stylesheet" href="/css/guest.css" />
   <script src="/js/themes.js"></script>
   <script defer src="/js/theme-widget.js"></script>
 </head>

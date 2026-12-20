@@ -223,6 +223,8 @@ function dialog(title, body) {
   modal.innerHTML = `<div class="modal-header"><h2 id="modal-title" class="modal-title">${esc(title)}</h2><div class="flex"><button aria-label="Close" class="modal-close" data-act="close">✕</button></div></div><div class="modal-body stack"><div class="error" role="alert"></div>${body}</div>`
   if (!modal.open) modal.showModal()
 }
+// Today's date at the property (IST, no daylight saving), as the server counts days. The UTC date is a day behind from 00:00 to 05:30 IST.
+const todayIST = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10)
 // IST clock time as HH:MM, to compare with seating times.
 const nowIST = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
 function records(key) {
@@ -1057,6 +1059,9 @@ document.addEventListener('keydown', (e) => {
   }
 })
 
+// These photo hosts allow cross-origin loading. Loading them with crossorigin="anonymous" sends and stores
+// no cookies, so the page sets no third-party cookies. Other hosts may refuse it, so they load as before.
+const noCookies = (url) => (/^https:\/\/(upload\.wikimedia\.org|images\.pexels\.com|images\.unsplash\.com)\//.test(url) ? ' crossorigin="anonymous"' : '')
 // A photo that fails to load swaps once to its data-fallback (dish photos fall back to their category photo).
 document.addEventListener(
   'error',

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const sandbox = require('./sandbox')
 const { once } = require('events')
 async function run() {
+  require('./build-ui').build()
   const pg = await sandbox()
   process.env.BNF_ADMIN_PASSWORD = 'local-test-only-pass'
   const { initialize, getDb, close } = require('./db')
@@ -34,6 +35,9 @@ async function run() {
     assert.equal((await json('capabilities')).setup, true)
     assert.deepEqual(await json('public'), { rooms: [], menu: [] })
     assert.equal((await fetch(root + '/api/state')).status, 400)
+    // Signed out: /session answers 200 with no user, while /state still refuses.
+    assert.deepEqual(await client()('session'), { user: null })
+    await client()('state', undefined, 401)
     assert.equal((await fetch(root + '/admin/')).status, 200)
     await live('login', { username: 'admin', password: process.env.BNF_ADMIN_PASSWORD })
     assert.equal((await live('state')).rooms.length, 0)
@@ -168,6 +172,7 @@ async function run() {
     await staff('catalog', { collection: 'starter' }, 403)
     await staff('catalog', { collection: 'staff', username: 'sneaky', password: 'local-only-sneaky', role: 'manager' }, 403)
     assert.equal((await guest('state')).report, undefined)
+    assert.deepEqual(await guest('session'), await guest('state'))
     assert.equal((await service('state')).report, undefined)
     const { today, add } = require('./time')
     const day = add(today(), 8)

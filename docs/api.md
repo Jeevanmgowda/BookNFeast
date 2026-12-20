@@ -45,6 +45,7 @@ Responses are JSON. Errors use `{ "error": "message" }` with the HTTP status sho
 | Method | Path | Auth | Body | Description |
 |---|---|---|---|---|
 | GET | `/api/state` | session | — | Everything the current role may see, including the manager report |
+| GET | `/api/session` | `X-BNF` header only | — | Same as `/api/state` when signed in; `{ user: null }` with status 200 when not. The guest site calls it on load so signed-out visits log no 401 |
 | POST | `/api/history` | manager (desk: bookings) | `{ kind: "bookings" \| "activity", before }` | Older records, newest first, about 50 at a time |
 | POST | `/api/export` | manager | `{ kind: "bookings" \| "orders" \| "revenue" }` | Returns `{ filename, csv, rows }` |
 | POST | `/api/search` | session | `{ q }` | Role-scoped search across the collections the caller may see |

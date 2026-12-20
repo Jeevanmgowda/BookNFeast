@@ -2,6 +2,9 @@
 // Appearance preferences. Loaded in <head> without defer, so the saved theme is applied before the page draws.
 ;(function () {
   const root = document.documentElement
+  // The guest page preloads the web fonts; adding the stylesheet from a script keeps it from blocking the first paint.
+  const fonts = document.querySelector('link[rel=preload][as=style][href^="https://fonts.googleapis.com/"]')
+  if (fonts) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: fonts.href }))
   const site = root.dataset.site === 'staff' ? 'staff' : 'guest'
   const key = `booknfeast-${site}-preferences-v1`
   const themes = {
