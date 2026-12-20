@@ -13,7 +13,7 @@ let pub = { rooms: [], menu: [] },
 const slides = [
   ['Welcome to BookNFeast', 'Book your stay, feast your way', 'Comfortable rooms and a dinner table, reserved together in one booking.', 'Book your stay', 'both', '/assets/butter-chicken.webp'],
   ['Dining', 'Every flavour tells a story', 'North and South Indian classics, fresh from our kitchen every evening.', 'Reserve a table', 'dinner', '/assets/fish-curry.jpg'],
-  ['Stay', 'Your perfect escape awaits', 'Quiet rooms from Standard to Presidential, with check-in handled at the desk.', 'Find a room', 'room', 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1600&q=75'],
+  ['Stay', 'Your perfect escape awaits', 'Quiet rooms from Standard to Presidential, with check-in handled at the desk.', 'Find a room', 'room', 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=70'],
 ]
 const reducedMotion = () => document.documentElement.dataset.motion === 'reduced' || (document.documentElement.dataset.motion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches)
 function showSlide(n) {
@@ -165,7 +165,7 @@ function dishes() {
   return shown
     .map((m) => {
       const { primary, fallback } = menuImage(m)
-      return `<button type="button" class="landing-dish" data-act="dish-info" data-value="${esc(m.name)}"><span class="dish-photo" style="background-image:url('${primary}'), url('${fallback}')"></span><div><h3>${vegMark(m)}${esc(m.name)}</h3><small class="muted">${esc(m.category)}</small></div><strong>${money(m.price)}</strong></button>`
+      return `<button type="button" class="landing-dish" data-act="dish-info" data-value="${esc(m.name)}"><img class="dish-photo" src="${primary}" data-fallback="${fallback}" alt="" loading="lazy" decoding="async"><div><h3>${vegMark(m)}${esc(m.name)}</h3><small class="muted">${esc(m.category)}</small></div><strong>${money(m.price)}</strong></button>`
     })
     .join('')
 }
@@ -212,7 +212,7 @@ function order() {
                 .filter((m) => m.category === c)
                 .map((m) => {
                   const q = basket[m.id] || 0
-                  return `<div class="order-row"><span class="dish-photo" style="background-image:url('${menuImage(m).primary}'), url('${menuImage(m).fallback}')"></span><div><b>${vegMark(m)}${esc(m.name)}</b><small class="muted">${money(m.price)}</small></div><div class="qty">${q ? btn('−', 'basket', 'mini', m.id + ':-1') + `<output aria-label="Quantity of ${esc(m.name)}">${q}</output>` : ''}${btn(q ? '+' : 'Add', 'basket', 'mini', m.id + ':1')}</div></div>`
+                  return `<div class="order-row"><img class="dish-photo" src="${menuImage(m).primary}" data-fallback="${menuImage(m).fallback}" alt="" loading="lazy" decoding="async"><div><b>${vegMark(m)}${esc(m.name)}</b><small class="muted">${money(m.price)}</small></div><div class="qty">${q ? btn('−', 'basket', 'mini', m.id + ':-1') + `<output aria-label="Quantity of ${esc(m.name)}">${q}</output>` : ''}${btn(q ? '+' : 'Add', 'basket', 'mini', m.id + ':1')}</div></div>`
                 })
                 .join(''),
           )
@@ -289,7 +289,7 @@ function siteAction(k, v) {
     const { primary, fallback } = menuImage(m)
     return dialog(
       m.name,
-      `<span class="detail-photo dish-photo" style="background-image:url('${primary}'), url('${fallback}')" role="img" aria-label="${esc(m.name)}"></span>${m.description ? `<p>${esc(m.description)}</p>` : ''}${line('Category', esc(m.category))}${line('Price', money(m.price))}${m.veg == null ? '' : line('Diet', vegMark(m) + (m.veg ? 'Vegetarian' : 'Non-vegetarian'))}<div class="flex">${state && servePoints().length ? btn('Add to my order', 'order-dish', 'primary', m.name) : btn('Reserve a table', 'hero-book', 'primary', 'dinner')}${btn('Close', 'close')}</div>`,
+      `<img class="detail-photo dish-photo" src="${primary}" data-fallback="${fallback}" alt="${esc(m.name)}">${m.description ? `<p>${esc(m.description)}</p>` : ''}${line('Category', esc(m.category))}${line('Price', money(m.price))}${m.veg == null ? '' : line('Diet', vegMark(m) + (m.veg ? 'Vegetarian' : 'Non-vegetarian'))}<div class="flex">${state && servePoints().length ? btn('Add to my order', 'order-dish', 'primary', m.name) : btn('Reserve a table', 'hero-book', 'primary', 'dinner')}${btn('Close', 'close')}</div>`,
     )
   }
   if (k === 'quick-room') {
@@ -311,10 +311,8 @@ document.addEventListener('keydown', (e) => {
 // Closing the review without confirming returns the progress bar to Select.
 modal.addEventListener('close', () => page === 'book' && $('#reservation') && setStep(2))
 addEventListener('scroll', () => $('.site-header').classList.toggle('scrolled', scrollY > 8), { passive: true })
-api('public')
-  .then((p) => (pub = p))
-  .catch(() => notice('Could not load rooms and menu. Try reloading.'))
-  .then(() => api('state'))
-  .then((s) => (state = s.user.role === 'guest' ? s : null))
-  .catch(() => (state = null))
-  .finally(() => render('home'))
+// Rooms/menu and the session load together, so the page draws one round trip sooner.
+Promise.all([
+  api('public').then((p) => (pub = p)).catch(() => notice('Could not load rooms and menu. Try reloading.')),
+  api('state').then((s) => (state = s.user.role === 'guest' ? s : null)).catch(() => (state = null)),
+]).finally(() => render('home'))

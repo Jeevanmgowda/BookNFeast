@@ -36,11 +36,11 @@ const roomImage = (room) => {
   }
   const map = {
     Standard:
-      'https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1200&q=80',
-    Deluxe: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80',
-    Suite: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=1200&q=80',
-    King: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80',
-    Presidential: 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=800&q=70',
+    Deluxe: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=800&q=70',
+    Suite: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=800&q=70',
+    King: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=70',
+    Presidential: 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=70',
   }
   // Match on the first word too, so "King Deluxe" gets the King photo.
   return roomMap[room.number] || map[room.type] || map[String(room.type).split(' ')[0]] || map.Standard
@@ -48,23 +48,23 @@ const roomImage = (room) => {
 const menuImage = (item) => {
   const categoryMap = {
     Breakfast:
-      'https://images.unsplash.com/photo-1484723091739-30a097e8f929?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1484723091739-30a097e8f929?auto=format&fit=crop&w=800&q=70',
     'Main Course':
-      'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=1200&q=80',
-    Breads: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=800&q=70',
+    Breads: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?auto=format&fit=crop&w=800&q=70',
     Dessert:
-      'https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=800&q=70',
     Beverages:
-      'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=70',
     // Starters and Snacks reuse dish photos that load from other sites.
   Starters: 'https://www.indianveggiedelight.com/wp-content/uploads/2021/08/air-fryer-paneer-tikka-featured.jpg',
   Snacks: 'https://www.elmundoeats.com/wp-content/uploads/2024/02/Crispy-spring-rolls.jpg',
-    Soups: 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1200&q=80',
+    Soups: 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=800&q=70',
   }
   // One photo per dish, each checked by eye. Wikimedia Commons photos are free to reuse; 500px is a size it serves.
   const itemMap = {
-    'Masala Dosa': 'https://images.pexels.com/photos/5560763/pexels-photo-5560763.jpeg',
-    'Idli Sambar': 'https://images.pexels.com/photos/4331489/pexels-photo-4331489.jpeg',
+    'Masala Dosa': 'https://images.pexels.com/photos/5560763/pexels-photo-5560763.jpeg?auto=compress&cs=tinysrgb&w=500',
+    'Idli Sambar': 'https://images.pexels.com/photos/4331489/pexels-photo-4331489.jpeg?auto=compress&cs=tinysrgb&w=500',
     Pongal: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/21/Ven_pongal_with_sambar_and_chutney.jpg/500px-Ven_pongal_with_sambar_and_chutney.jpg',
     'Aloo Paratha': '/assets/aloo-paratha.jpg',
     'Tomato Soup': 'https://www.indianhealthyrecipes.com/wp-content/uploads/2022/11/tomato-soup-recipe-500x375.jpg',
@@ -111,7 +111,7 @@ const menuImage = (item) => {
 
   const primary =
     categoryMap[item.category] ||
-    'https://images.unsplash.com/photo-1543352634-99a5d6f0c7e1?auto=format&fit=crop&w=1200&q=80'
+    'https://images.unsplash.com/photo-1543352634-99a5d6f0c7e1?auto=format&fit=crop&w=800&q=70'
   return { primary, fallback: primary }
 }
 const line = (a, b) => `<div class="line"><div>${a}</div><div class="flex">${b}</div></div>`
@@ -1056,3 +1056,16 @@ document.addEventListener('keydown', (e) => {
     chat()
   }
 })
+
+// A photo that fails to load swaps once to its data-fallback (dish photos fall back to their category photo).
+document.addEventListener(
+  'error',
+  (e) => {
+    const i = e.target
+    if (i.tagName !== 'IMG' || !i.dataset.fallback) return
+    const next = i.dataset.fallback
+    delete i.dataset.fallback // try the fallback once, so a failing fallback cannot loop
+    i.src = next
+  },
+  true,
+)

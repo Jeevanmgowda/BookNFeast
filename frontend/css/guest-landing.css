@@ -139,7 +139,8 @@
   width: 64px;
   height: 64px;
   border-radius: 12px;
-  background: var(--bg-card-hover) center / cover;
+  background: var(--bg-card-hover);
+  object-fit: cover;
 }
 .landing-dish h3 {
   margin: 0;
@@ -599,8 +600,6 @@ html[data-mode='dark'] .veg-mark.non-veg {
   width: 56px;
   height: 56px;
   border-radius: 10px;
-  background-size: cover;
-  background-position: center;
 }
 .order-row b {
   display: block;
@@ -629,4 +628,13 @@ html[data-mode='dark'] .veg-mark.non-veg {
   box-shadow: var(--shadow);
   border: 1px solid var(--accent);
   z-index: 5;
+}
+
+/* Holds the footer below the fold until the page draws, so it does not jump (layout shift). */
+#page-content {
+  min-height: 100vh;
+}
+/* Accent text on the tinted chef panel is too faint; mix in the heading colour for contrast. */
+.landing-chef .hero-eyebrow {
+  color: color-mix(in srgb, var(--accent) 55%, var(--text-primary));
 }
