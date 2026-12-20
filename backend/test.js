@@ -205,6 +205,42 @@ async function run() {
       process.env.GROQ_API_KEY = ''
     }
     console.log('PASS dining, sales, analytics, chat parity, simulated quota fallback and private fields')
+    // Catalog edits and deletes, the 90-day state window, older history and the activity log.
+    const room = (await live('state')).rooms.find((r) => r.number === '900')
+    await live('catalog/edit', { collection: 'rooms', id: room.id, pricePerNight: 6000, type: 'King Deluxe' })
+    assert.equal((await live('state')).rooms.find((r) => r.id === room.id).pricePerNight, 6000)
+    await staff('catalog/edit', { collection: 'rooms', id: room.id, pricePerNight: 1 }, 403)
+    const someGuest = (await staff('state')).guests[0]
+    await staff('catalog/edit', { collection: 'guests', id: someGuest.id, phone: '9000000000' })
+    await live('catalog/edit', { collection: 'rooms', id: room.id }, 400)
+    const busy = (await live('state')).bookings.find((b) => b.status === 'confirmed' && b.roomId).roomId
+    await live('catalog/delete', { collection: 'rooms', id: busy }, 400)
+    await live('catalog', { collection: 'rooms', number: '950', type: 'Spare', capacity: 1, pricePerNight: 1000 })
+    const spare = (await live('state')).rooms.find((r) => r.number === '950')
+    await live('catalog/delete', { collection: 'rooms', id: spare.id })
+    assert.ok(!(await live('state')).rooms.some((r) => r.number === '950'))
+    await service('catalog/delete', { collection: 'menuItems', id: before.menuItems[0].id }, 403)
+    await db.collection('bookings').insertOne({ id: 'ancient', guestName: 'Old stay', roomNumber: '101', checkIn: add(today(), -120), checkOut: add(today(), -119), status: 'checked-out', amount: 1 })
+    const windowed = await live('state')
+    assert.ok(!windowed.bookings.some((b) => b.id === 'ancient'))
+    assert.ok((await live('history', { kind: 'bookings', before: windowed.since })).some((b) => b.id === 'ancient'))
+    // 60 old stays on one date: paging must not skip any of them at the page boundary.
+    const busyDay = add(today(), -150)
+    await db.collection('bookings').insertMany(Array.from({ length: 60 }, (_, i) => ({ id: 'old' + i, guestName: 'Old ' + i, checkIn: busyDay, checkOut: add(busyDay, 1), status: 'checked-out', amount: 1 })))
+    const seen = new Set()
+    for (let before = windowed.since, n = 0; n < 10; n++) {
+      const page = await live('history', { kind: 'bookings', before })
+      if (!page.length) break
+      page.forEach((b) => seen.add(b.id))
+      before = page.reduce((m, b) => (b.checkIn < m ? b.checkIn : m), before)
+    }
+    assert.equal([...seen].filter((id) => id.startsWith('old')).length, 60)
+    await guest('history', { kind: 'bookings', before: windowed.since }, 403)
+    await staff('history', { kind: 'activity', before: 'z' }, 403)
+    const log = await live('history', { kind: 'activity', before: 'z' })
+    assert.ok(log.some((x) => x.kind === 'delete rooms' && x.actorName === 'admin'))
+    assert.ok(log.some((x) => x.kind === 'order' && x.actorName === 'kitchen'))
+    console.log('PASS catalog edit and delete rules, 90-day window, older history, activity log')
     if (browser) await require('./browser-test').full(root)
   } finally {
     server.close()
