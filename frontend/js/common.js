@@ -674,6 +674,8 @@ async function submit(form) {
       await api('staff', { action: 'reset', ...f })
       modal.close()
       return notice('Password reset')
+    default:
+      if (typeof siteSubmit === 'function') return siteSubmit(form.id, f)
   }
 }
 async function run(button, fn) {
