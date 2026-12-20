@@ -146,7 +146,6 @@ function renderDashboard(container) {
             <h3>Operations Intelligence</h3>
             <p>Live pressure points across hotel and restaurant workflows</p>
           </div>
-          <span class="sync-pill">${snapshot.mode}</span>
         </div>
         <div class="ops-split">
           <div class="revenue-mix">

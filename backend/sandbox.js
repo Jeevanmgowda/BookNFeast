@@ -1,4 +1,4 @@
-// Launch a throwaway local Postgres for demos and integration tests only.
+// Launch a throwaway local Postgres for integration tests only.
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
@@ -15,13 +15,3 @@ async function sandbox() {
   return { stop: () => pg.stop() }
 }
 module.exports = sandbox
-if (require.main === module)
-  sandbox().then(async (pg) => {
-    const { initialize } = require('./db')
-    await initialize('demo')
-    require('./server').listen(3100, '127.0.0.1', () => console.log('Demo http://127.0.0.1:3100'))
-    process.on('SIGINT', async () => {
-      await pg.stop()
-      process.exit()
-    })
-  })
