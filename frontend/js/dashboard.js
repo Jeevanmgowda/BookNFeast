@@ -84,7 +84,7 @@ function renderDashboard(container) {
       <div class="stat-card gold">
         <div class="stat-icon">💰</div>
         <div class="stat-value">${money(totalRevenue)}</div>
-        <div class="stat-label">Total Revenue</div>
+        <div class="stat-label">Revenue · last 90 days</div>
         <div class="stat-change up">↑ Hotel + Restaurant</div>
       </div>
       <div class="stat-card blue">

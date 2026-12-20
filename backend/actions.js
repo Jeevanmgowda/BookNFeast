@@ -235,7 +235,8 @@ async function save(db, user, draft, s) {
         .collection('claims')
         .deleteMany({ bookingId: data.id, slot: { $regex: ':\\d{4}-\\d{2}-\\d{2}$' } }, { session: s })
   }
-  await insert('activity', { id, kind, actor: user.id, createdAt, outcome: 'approved' })
+  const summary = data.guestName || (data.tableNumber ? 'Table ' + data.tableNumber : '')
+  await insert('activity', { id, kind, actor: user.id, actorName: user.username, summary, createdAt, outcome: 'approved' })
   await update('drafts', { id }, { saved: true })
 }
 async function confirm(db, user, id) {

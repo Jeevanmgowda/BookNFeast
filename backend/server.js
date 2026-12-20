@@ -116,7 +116,7 @@ const cookie = (req) =>
     ?.split('; ')
     .find((x) => x.startsWith('bnf='))
     ?.slice(4) || ''
-const {identity,state,catalog,availability}=require('./operations')
+const { identity, state, catalog, availability, edit, remove, history } = require('./operations')
 api.post(
   '/login',
   route(async (req, res) => {
@@ -231,6 +231,9 @@ api.post(
 )
 api.post('/catalog',route(req=>catalog(req,userRecord)))
 api.post('/availability',route(availability))
+api.post('/catalog/edit', route(edit))
+api.post('/catalog/delete', route(remove))
+api.post('/history', route(history))
 api.use((req, res) => res.status(404).json({ error: 'Unknown endpoint' }))
 app.use((e, req, res, next) => {
   const bad = e.status && e.status < 500

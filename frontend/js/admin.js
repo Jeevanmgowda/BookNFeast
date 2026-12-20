@@ -67,8 +67,17 @@ function render(next) {
     app.insertAdjacentHTML('afterbegin', setupChecklist())
   } else
     app.innerHTML = `<div class="stack"><div class="error" role="alert"></div><div class="page-header"><div><h2>${pages[page]}</h2><div class="page-header-sub">${Array.isArray(state[page]) ? state[page].length + ' records' : fmt(state.today)}</div></div><div class="flex">${btn('Refresh', 'refresh', 'mini')}${['bookings', 'dashboard', 'reports'].includes(page) && role() !== 'service' ? btn('+ New Booking', 'nav', 'primary mini', 'book') : ''}</div></div>
-      ${({ dashboard: role() === 'desk' ? deskDashboard : serviceDashboard, book, bookings, orders, reports }[page] || catalog)()}</div>`
+      ${({ dashboard: role() === 'desk' ? deskDashboard : serviceDashboard, book, bookings, orders, reports, activity }[page] || catalog)()}</div>`
   window.scrollTo(0, 0)
+}
+function activity() {
+  const rows = state.activity.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  return (
+    recordTable(
+      ['Time', 'Action', 'By', 'Details'],
+      rows.map((a) => [esc(a.createdAt.slice(0, 16).replace('T', ' ')), tag(a.kind), esc(a.actorName || '—'), esc(a.summary || a.id.slice(0, 8))]),
+    ) + older('activity')
+  )
 }
 // Shown to managers until the property has rooms, tables and a menu.
 function setupChecklist() {
