@@ -48,7 +48,7 @@ async function state({ user, db }) {
   return data
 }
 
-// The sample catalog: 15 rooms, 20 tables, 40 dishes. Fills empty collections; dishes are added by name.
+// The original sample catalog: 15 rooms, 20 tables, 28 dishes. Only fills collections that are still empty.
 async function starter(db) {
   const { buildSeedRecords } = require('./seed-data')
   const rows = { rooms: [], tables: [], menuItems: [], guests: [], staff: [] }
@@ -71,12 +71,9 @@ async function starter(db) {
   for (const [c, list] of Object.entries(rows)) {
     // Staff sign-in accounts don't count: the roster is added once, beside them.
     const existing = await db.collection(c).find({}).toArray()
-    // Dishes merge by name, so a menu set up earlier still gets sample dishes added later.
-    const names = new Set(existing.map((x) => x.name))
-    const fresh = c === 'menuItems' ? list.filter((x) => !names.has(x.name)) : list
-    if (!fresh.length || (c === 'staff' ? existing.some((s) => !s.userId) : c !== 'menuItems' && existing.length)) continue
-    await db.collection(c).insertMany(fresh.map((x) => ({ ...x, id: crypto.randomUUID(), createdAt: now() })))
-    added[c] = fresh.length
+    if (c === 'staff' ? existing.some((s) => !s.userId) : existing.length) continue
+    await db.collection(c).insertMany(list.map((x) => ({ ...x, id: crypto.randomUUID(), createdAt: now() })))
+    added[c] = list.length
   }
   return { ok: true, added }
 }
@@ -123,15 +120,11 @@ async function availability({db,user,body:p}){
       await db.collection('menuItems').updateOne({ id }, { $set: { available: p.available === true } })
     else if (p.collection === 'tables') {
       // Only a free table can go into maintenance; upcoming seatings must be moved first.
-      // Lock the table row first, then check, so a booking saved at the same moment is seen.
-      await db.client.withSession((session) =>
-        session.withTransaction(async () => {
-          const r = await db.collection('tables').updateOne({ id, status: { $ne: 'occupied' } }, { $set: { status: p.available ? 'available' : 'maintenance' } }, { session })
-          check(r.matchedCount, 'Table has an open bill')
-          if (!p.available)
-            check(!(await db.collection('reservations').findOne({ tableId: id, status: 'confirmed', date: { $gte: today() } }, { session })), 'Table has an upcoming reservation')
-        }),
-      )
+      if (!p.available) {
+        check(!(await db.collection('tables').findOne({ id, status: 'occupied' })), 'Table has an open bill')
+        check(!(await db.collection('reservations').findOne({ tableId: id, status: 'confirmed', date: { $gte: today() } })), 'Table has an upcoming reservation')
+      }
+      await db.collection('tables').updateOne({ id, status: { $ne: 'occupied' } }, { $set: { status: p.available ? 'available' : 'maintenance' } })
     } else {
       check(p.collection === 'rooms')
       await db.client.withSession((session) =>
@@ -161,7 +154,7 @@ async function log(db, user, kind, summary) {
   await db.collection('activity').insertOne({ id: crypto.randomUUID(), kind, actor: user.id, actorName: user.username, summary, createdAt: now(), outcome: 'approved' })
 }
 async function edit({ db, user, body: p }) {
-  const fields = Object.hasOwn(editable, p.collection) && editable[p.collection]
+  const fields = editable[p.collection]
   check(fields, 'Choose what to edit')
   check(canEdit(user, p.collection), 'Access denied', 403)
   const patch = {}
@@ -175,7 +168,7 @@ async function edit({ db, user, body: p }) {
 async function remove({ db, user, body: p }) {
   const c = p.collection,
     id = clean(p.id)
-  check(Object.hasOwn(editable, c), 'Choose what to delete')
+  check(editable[c], 'Choose what to delete')
   check(canEdit(user, c), 'Access denied', 403)
   const row = await db.collection(c).findOne({ id })
   check(row, 'Record not found', 404)
@@ -192,7 +185,6 @@ async function remove({ db, user, body: p }) {
 // Older records than the state window, newest first, about 50 at a time.
 async function history({ db, user, body: p }) {
   const field = { bookings: 'checkIn', activity: 'createdAt' }[p.kind]
-  check(['bookings', 'activity'].includes(p.kind), 'Choose bookings or activity')
   check(field, 'Choose bookings or activity')
   check(user.role === 'manager' || (user.role === 'desk' && p.kind === 'bookings'), 'Access denied', 403)
   check(typeof p.before === 'string' && p.before.length <= 30, 'Check your entries')

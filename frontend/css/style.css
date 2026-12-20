@@ -846,8 +846,6 @@ tbody tr:hover td {
   flex-direction: column;
   gap: 10px;
   z-index: 500;
-  /* Status text only: clicks go through to the Ask Feast button underneath. */
-  pointer-events: none;
 }
 
 .toast {

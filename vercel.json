@@ -15,10 +15,10 @@
     }
   ],
   "routes": [
-    { "src": "/(.*)", "headers": { "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin", "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()" }, "continue": true },
+    { "src": "/(.*)", "headers": { "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin" }, "continue": true },
     { "src": "/api/(.*)", "dest": "backend/server.js" },
     { "src": "/assets/(.*)", "dest": "assets/$1" },
-    { "src": "/(.*\\.(?:css|js|svg|png|jpg|jpeg|gif|ico|webp|woff|woff2|ttf|eot|txt|xml))$", "dest": "frontend/$1" },
+    { "src": "/(.*\\.(?:css|js|svg|png|jpg|jpeg|gif|ico|webp|woff|woff2|ttf|eot))$", "dest": "frontend/$1" },
     { "src": "/admin/?", "dest": "frontend/admin/index.html" },
     { "src": "/(.*)", "dest": "frontend/index.html" }
   ]
