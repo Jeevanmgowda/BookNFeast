@@ -310,7 +310,8 @@ async function run() {
   } finally {
     await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
     await close()
-    await pg.stop()
+    // Windows can hold the temp database folder briefly; a cleanup error must not hide a test failure.
+    await pg.stop().catch((e) => console.error('cleanup:', e.code))
   }
 }
 run().catch((e) => {
