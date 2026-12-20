@@ -61,7 +61,9 @@ app.get(
   '/api/public',
   route(async () => {
     const db = await ready()
-    const rooms = await db.collection('rooms').find({}).toArray()
+    // Rooms in maintenance are not bookable, so they must not set the public
+    // "from" price or appear as an available room type.
+    const rooms = await db.collection('rooms').find({ status: { $ne: 'maintenance' } }).toArray()
     const types = {}
     for (const r of rooms) {
       const t = (types[r.type] ||= { type: r.type, from: r.pricePerNight, capacity: r.capacity, rooms: 0, amenities: r.amenities || '' })
