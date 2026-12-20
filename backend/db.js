@@ -9,7 +9,11 @@ let pool
 function connect() {
   const url = process.env.DATABASE_URL
   if (!url) throw Error('Set DATABASE_URL first')
-  return (pool ||= new Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 5000 }))
+  if (!pool) {
+    pool = new Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 5000 })
+    pool.on('error', (error) => console.error('Unexpected error on idle PostgreSQL client:', error))
+  }
+  return pool
 }
 async function run(session, sql, params = []) {
   try {
