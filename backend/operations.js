@@ -121,11 +121,15 @@ async function availability({db,user,body:p}){
       await db.collection('menuItems').updateOne({ id }, { $set: { available: p.available === true } })
     else if (p.collection === 'tables') {
       // Only a free table can go into maintenance; upcoming seatings must be moved first.
-      if (!p.available) {
-        check(!(await db.collection('tables').findOne({ id, status: 'occupied' })), 'Table has an open bill')
-        check(!(await db.collection('reservations').findOne({ tableId: id, status: 'confirmed', date: { $gte: today() } })), 'Table has an upcoming reservation')
-      }
-      await db.collection('tables').updateOne({ id, status: { $ne: 'occupied' } }, { $set: { status: p.available ? 'available' : 'maintenance' } })
+      // Lock the table row first, then check, so a booking saved at the same moment is seen.
+      await db.client.withSession((session) =>
+        session.withTransaction(async () => {
+          const r = await db.collection('tables').updateOne({ id, status: { $ne: 'occupied' } }, { $set: { status: p.available ? 'available' : 'maintenance' } }, { session })
+          check(r.matchedCount, 'Table has an open bill')
+          if (!p.available)
+            check(!(await db.collection('reservations').findOne({ tableId: id, status: 'confirmed', date: { $gte: today() } }, { session })), 'Table has an upcoming reservation')
+        }),
+      )
     } else {
       check(p.collection === 'rooms')
       await db.client.withSession((session) =>
@@ -155,7 +159,7 @@ async function log(db, user, kind, summary) {
   await db.collection('activity').insertOne({ id: crypto.randomUUID(), kind, actor: user.id, actorName: user.username, summary, createdAt: now(), outcome: 'approved' })
 }
 async function edit({ db, user, body: p }) {
-  const fields = editable[p.collection]
+  const fields = Object.hasOwn(editable, p.collection) && editable[p.collection]
   check(fields, 'Choose what to edit')
   check(canEdit(user, p.collection), 'Access denied', 403)
   const patch = {}
@@ -169,7 +173,7 @@ async function edit({ db, user, body: p }) {
 async function remove({ db, user, body: p }) {
   const c = p.collection,
     id = clean(p.id)
-  check(editable[c], 'Choose what to delete')
+  check(Object.hasOwn(editable, c), 'Choose what to delete')
   check(canEdit(user, c), 'Access denied', 403)
   const row = await db.collection(c).findOne({ id })
   check(row, 'Record not found', 404)
@@ -186,6 +190,7 @@ async function remove({ db, user, body: p }) {
 // Older records than the state window, newest first, about 50 at a time.
 async function history({ db, user, body: p }) {
   const field = { bookings: 'checkIn', activity: 'createdAt' }[p.kind]
+  check(['bookings', 'activity'].includes(p.kind), 'Choose bookings or activity')
   check(field, 'Choose bookings or activity')
   check(user.role === 'manager' || (user.role === 'desk' && p.kind === 'bookings'), 'Access denied', 403)
   check(typeof p.before === 'string' && p.before.length <= 30, 'Check your entries')
