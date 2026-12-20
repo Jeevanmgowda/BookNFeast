@@ -48,7 +48,7 @@ async function state({ user, db }) {
   return data
 }
 
-// The sample catalog: 15 rooms, 20 tables, 40 dishes. Fills empty collections; dishes are added by name.
+// The original sample catalog: 15 rooms, 20 tables, 28 dishes. Only fills collections that are still empty.
 async function starter(db) {
   const { buildSeedRecords } = require('./seed-data')
   const rows = { rooms: [], tables: [], menuItems: [], guests: [], staff: [] }
@@ -71,12 +71,9 @@ async function starter(db) {
   for (const [c, list] of Object.entries(rows)) {
     // Staff sign-in accounts don't count: the roster is added once, beside them.
     const existing = await db.collection(c).find({}).toArray()
-    // Dishes merge by name, so a menu set up earlier still gets sample dishes added later.
-    const names = new Set(existing.map((x) => x.name))
-    const fresh = c === 'menuItems' ? list.filter((x) => !names.has(x.name)) : list
-    if (!fresh.length || (c === 'staff' ? existing.some((s) => !s.userId) : c !== 'menuItems' && existing.length)) continue
-    await db.collection(c).insertMany(fresh.map((x) => ({ ...x, id: crypto.randomUUID(), createdAt: now() })))
-    added[c] = fresh.length
+    if (c === 'staff' ? existing.some((s) => !s.userId) : existing.length) continue
+    await db.collection(c).insertMany(list.map((x) => ({ ...x, id: crypto.randomUUID(), createdAt: now() })))
+    added[c] = list.length
   }
   return { ok: true, added }
 }
