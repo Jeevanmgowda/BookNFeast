@@ -48,6 +48,25 @@ async function state({ user, db }) {
   return data
 }
 
+// The original sample catalog: 15 rooms, 20 tables, 28 dishes. Only fills collections that are still empty.
+async function starter(db) {
+  const { buildSeedRecords } = require('./seed-data')
+  const rows = { rooms: [], tables: [], menuItems: [] }
+  for (const { collection: c, record: r } of buildSeedRecords()) {
+    if (c === 'rooms') {
+      const i = rows.rooms.length
+      rows.rooms.push({ number: r.number, floor: r.floor, type: ['Standard', 'Deluxe', 'Suite'][i % 3], capacity: i % 3 === 2 ? 4 : 2, pricePerNight: [2500, 4500, 8000][i % 3], amenities: r.amenities, status: 'available' })
+    } else if (c === 'tables') rows.tables.push({ number: String(r.number), capacity: r.capacity, section: r.section, status: 'available' })
+    else if (c === 'menuItems') rows.menuItems.push({ name: r.name, category: r.category, price: r.price, description: r.description, available: true })
+  }
+  const added = {}
+  for (const [c, list] of Object.entries(rows)) {
+    if (await db.collection(c).countDocuments({})) continue
+    await db.collection(c).insertMany(list.map((x) => ({ ...x, id: crypto.randomUUID(), createdAt: now() })))
+    added[c] = list.length
+  }
+  return { ok: true, added }
+}
 async function catalog({db,user,body:p},userRecord){
     check(
       user.role === 'manager' || (user.role === 'desk' && p.collection === 'guests'),
@@ -55,6 +74,7 @@ async function catalog({db,user,body:p},userRecord){
       403,
     )
     const c = p.collection
+    if (c === 'starter') return starter(db)
     let row
     if (c === 'rooms' || c === 'tables') {
       row = { number: clean(p.number), capacity: number(p.capacity), status: 'available' }
