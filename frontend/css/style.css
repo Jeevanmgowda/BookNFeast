@@ -423,32 +423,6 @@ h4 {
   transform-style: preserve-3d;
 }
 
-@keyframes pageFlipIn {
-  from {
-    opacity: 0;
-    transform: translateY(22px) rotateX(5deg) scale(0.985);
-    filter: blur(8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) rotateX(0deg) scale(1);
-    filter: blur(0);
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* ========== HERO ========== */
 .page-hero {
   position: relative;

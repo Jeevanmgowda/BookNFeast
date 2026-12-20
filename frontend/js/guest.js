@@ -100,6 +100,7 @@ function render(next) {
 }
 function draw() {
   shell()
+  entering(page)
   app.innerHTML = `<div class="stack"><div class="error" role="alert"></div>${{ home, book, bookings, order, settings }[page]()}</div>`
   window.scrollTo(0, 0)
   if (page === 'home') showSlide(slide), autoplay(true)
@@ -187,7 +188,7 @@ function order() {
     return (
       card(
         'Order food',
-        '<p>Room service opens once you are checked in. With a dinner table booked for today, you can also order ahead for it.</p>' +
+        '<p>Ordering opens when you check in, or on the day of your dinner booking.</p>' +
           `<div class="flex">${btn('Book a stay or table', 'nav', 'primary', 'book')}${btn('See the menu', 'jump', '', 'dining')}</div>`,
       ) + history
     )
@@ -198,7 +199,7 @@ function order() {
   return (
     card(
       'Order food',
-      `<p class="muted">Pick dishes below. 5% GST is added when you review the order.</p>${select(
+      `${select(
         'Deliver to',
         'bookingId',
         points.map((b) => [b.id, b.status === 'checked-in' ? 'Room ' + b.roomNumber + ' · room service' : 'Table ' + b.tableNumber + ' at ' + b.time + ' today']),

@@ -56,6 +56,7 @@ function render(next) {
   page = allowed().includes(next) ? next : 'dashboard'
   if (fromHash() !== page) location.hash = '/' + page
   shell(pages[page])
+  entering(page)
   if (page === 'dashboard') {
     if (manager()) renderDashboard(app)
     else app.innerHTML = `<div class="error" role="alert"></div>` + (role() === 'desk' ? deskDashboard : serviceDashboard)()
@@ -85,7 +86,7 @@ function setupChecklist() {
   if (steps.slice(0, 3).every(([k]) => state[k].length)) return ''
   return card(
     'Set up your property',
-    '<p class="muted">Finish the first three steps before taking bookings. Guests see rooms and the menu on the guest site as soon as you add them.</p>' +
+    '<p class="muted">Add rooms, tables and dishes before taking bookings.</p>' +
       steps
         .map(([k, label]) =>
           line(
@@ -94,7 +95,7 @@ function setupChecklist() {
           ),
         )
         .join('') +
-      `<div class="flex">${btn('Add standard catalog', 'starter', 'mini')}<small class="muted">15 rooms in 4 categories, 20 tables, 28 dishes, 10 sample guests and a 10-person staff roster. Skips anything you have already added.</small></div>`,
+      `<div class="flex">${btn('Add standard catalog', 'starter', 'mini')}<small class="muted">15 rooms, 20 tables, 28 dishes, 10 guests and 10 staff. Skips what you already have.</small></div>`,
     'setup-checklist',
   )
 }

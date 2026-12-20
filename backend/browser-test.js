@@ -253,7 +253,7 @@ async function full(root) {
     await p.locator('#site-nav').getByRole('button', { name: 'Order food' }).click()
     await see('Your food orders')
     const deliver = p.locator('[name=bookingId]')
-    await deliver.or(p.getByText('Room service opens once you are checked in')).first().waitFor()
+    await deliver.or(p.getByText('Ordering opens when you check in')).first().waitFor()
     if (await deliver.count()) {
       await p.locator('.order-row [data-act=basket]').first().click()
       await p.locator('.order-row [data-act=basket]').last().click()
