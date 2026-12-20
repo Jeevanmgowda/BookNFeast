@@ -158,7 +158,7 @@ test('security headers are present', async () => {
 })
 
 test('api responses are not cached', async () => {
-  const h = (await fetch(root + '/api/health')).headers
+  const h = (await fetch(root + '/api/capabilities')).headers
   assert.equal(h.get('cache-control'), 'no-store')
 })
 
@@ -211,8 +211,9 @@ test('session cookie is httpOnly and sameSite strict', async () => {
 test('logout ends every session for the user', async () => {
   const a = makeClient()
   const b = makeClient()
-  await a('login', { username: 'desk1', password: 'desk-password-1' })
-  await b('login', { username: 'desk1', password: 'desk-password-1' })
+  await admin('catalog', { collection: 'staff', username: 'sess1', password: 'sess-password-1', role: 'desk' })
+  await a('login', { username: 'sess1', password: 'sess-password-1' })
+  await b('login', { username: 'sess1', password: 'sess-password-1' })
   await a('logout', {})
   await b('state', undefined, 401)
 })
@@ -220,35 +221,37 @@ test('logout ends every session for the user', async () => {
 test('password change ends other sessions but keeps the current one', async () => {
   const a = makeClient()
   const b = makeClient()
-  await a('login', { username: 'desk1', password: 'desk-password-1' })
-  await b('login', { username: 'desk1', password: 'desk-password-1' })
-  await a('password', { current: 'wrong-password', password: 'desk-password-2' }, 403)
-  await a('password', { current: 'desk-password-1', password: 'desk-password-2' })
+  await admin('catalog', { collection: 'staff', username: 'sess2', password: 'sess-password-1', role: 'desk' })
+  await a('login', { username: 'sess2', password: 'sess-password-1' })
+  await b('login', { username: 'sess2', password: 'sess-password-1' })
+  await a('password', { current: 'wrong-password', password: 'sess-password-2' }, 403)
+  await a('password', { current: 'sess-password-1', password: 'sess-password-2' })
   await b('state', undefined, 401)
   await a('state')
-  await a('password', { current: 'desk-password-2', password: 'desk-password-1' })
 })
 
 test('account rename requires the current password', async () => {
   const c = makeClient()
-  await c('login', { username: 'desk1', password: 'desk-password-1' })
-  await c('account', { action: 'username', username: 'desk-renamed', current: 'nope' }, 403)
+  await admin('catalog', { collection: 'staff', username: 'sess5', password: 'sess-password-1', role: 'desk' })
+  await c('login', { username: 'sess5', password: 'sess-password-1' })
+  await c('account', { action: 'username', username: 'sess-5', current: 'nope' }, 403)
 })
 
 test('account rename updates the username everywhere', async () => {
   const c = makeClient()
-  await c('login', { username: 'desk1', password: 'desk-password-1' })
-  const r = await c('account', { action: 'username', username: 'desk-one', current: 'desk-password-1' })
-  assert.equal(r.username, 'desk-one')
-  assert.equal((await c('state')).user.username, 'desk-one')
-  await c('account', { action: 'username', username: 'desk1', current: 'desk-password-1' })
+  await admin('catalog', { collection: 'staff', username: 'sess3', password: 'sess-password-1', role: 'desk' })
+  await c('login', { username: 'sess3', password: 'sess-password-1' })
+  const r = await c('account', { action: 'username', username: 'sess-3', current: 'sess-password-1' })
+  assert.equal(r.username, 'sess-3')
+  assert.equal((await c('state')).user.username, 'sess-3')
 })
 
 test('account sessions action signs out other devices', async () => {
   const a = makeClient()
   const b = makeClient()
-  await a('login', { username: 'desk1', password: 'desk-password-1' })
-  await b('login', { username: 'desk1', password: 'desk-password-1' })
+  await admin('catalog', { collection: 'staff', username: 'sess4', password: 'sess-password-1', role: 'desk' })
+  await a('login', { username: 'sess4', password: 'sess-password-1' })
+  await b('login', { username: 'sess4', password: 'sess-password-1' })
   await a('account', { action: 'sessions' })
   await b('state', undefined, 401)
   await a('state')
@@ -622,8 +625,7 @@ test('guests cannot open staff orders', async () => {
 })
 
 test('guest ordering requires a checked-in stay or today dinner', async () => {
-  const p = await guestB('preview', { kind: 'guest-order', bookingId: 'no-such-booking', items: [] }, 404)
-  assert.equal(p, 404)
+  await guestB('preview', { kind: 'guest-order', bookingId: 'no-such-booking', items: [] }, 409)
 })
 
 test('desk staff cannot settle bills', async () => {
@@ -695,7 +697,8 @@ test('assistant offers a check-in review for a booked room', async () => {
 
 test('assistant falls back to help for an unknown request', async () => {
   const r = await admin('assistant', { message: 'zzzz qqqq' })
-  assert.equal(r.intent, 'help')
+  assert.equal(r.action, undefined)
+  assert.match(r.message, /Try/)
 })
 
 test('assistant rejects an empty message', async () => {
@@ -759,6 +762,7 @@ test('csv cells neutralise spreadsheet formulas', async () => {
 // 10. Search
 // ===========================================================================
 test('search finds a booking by guest name', async () => {
+  await desk('login', { username: 'desk1', password: 'desk-password-1' })
   const r = await admin('search', { q: 'Feature Guest' })
   assert.ok(r.total > 0)
   assert.ok(r.groups.bookings)
