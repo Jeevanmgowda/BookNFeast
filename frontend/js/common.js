@@ -36,11 +36,11 @@ const roomImage = (room) => {
   }
   const map = {
     Standard:
-      'https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=800&q=70',
-    Deluxe: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=800&q=70',
-    Suite: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=800&q=70',
-    King: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=70',
-    Presidential: 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=70',
+      'https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=720&q=60',
+    Deluxe: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=720&q=60',
+    Suite: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=720&q=60',
+    King: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=720&q=60',
+    Presidential: 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=720&q=60',
   }
   // Match on the first word too, so "King Deluxe" gets the King photo.
   return roomMap[room.number] || map[room.type] || map[String(room.type).split(' ')[0]] || map.Standard
@@ -66,7 +66,7 @@ const menuImage = (item) => {
     'Masala Dosa': 'https://images.pexels.com/photos/5560763/pexels-photo-5560763.jpeg?auto=compress&cs=tinysrgb&w=500',
     'Idli Sambar': 'https://images.pexels.com/photos/4331489/pexels-photo-4331489.jpeg?auto=compress&cs=tinysrgb&w=500',
     Pongal: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/21/Ven_pongal_with_sambar_and_chutney.jpg/500px-Ven_pongal_with_sambar_and_chutney.jpg',
-    'Aloo Paratha': '/assets/aloo-paratha.jpg',
+    'Aloo Paratha': '/assets/aloo-paratha.webp',
     'Tomato Soup': 'https://www.indianhealthyrecipes.com/wp-content/uploads/2022/11/tomato-soup-recipe-500x375.jpg',
     'Sweet Corn Soup': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Veg_Sweet_Corn_Soup1.jpg/500px-Veg_Sweet_Corn_Soup1.jpg',
     'Paneer Tikka': 'https://www.indianveggiedelight.com/wp-content/uploads/2021/08/air-fryer-paneer-tikka-featured.jpg',
@@ -76,7 +76,7 @@ const menuImage = (item) => {
     'Paneer Butter Masala': 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/Paneer_Makhani_Veggie.jpeg/500px-Paneer_Makhani_Veggie.jpeg',
     'Dal Tadka': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Dal_Tadka-Delhi.jpg/500px-Dal_Tadka-Delhi.jpg',
     'Butter Chicken': '/assets/butter-chicken.webp',
-    'Fish Curry': '/assets/fish-curry.jpg',
+    'Fish Curry': '/assets/fish-curry.webp',
     'Veg Pulao': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/Veg_Rice_Pulao_1.jpg/500px-Veg_Rice_Pulao_1.jpg',
     Naan: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/Naan_Bread.JPG/500px-Naan_Bread.JPG',
     Roti: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fe/2_Chapati_warm_and_ready_to_be_eaten.jpg/500px-2_Chapati_warm_and_ready_to_be_eaten.jpg',
@@ -90,7 +90,7 @@ const menuImage = (item) => {
     'Masala Chai': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/89/Chai_In_Sakora.jpg/500px-Chai_In_Sakora.jpg',
     'Cold Coffee': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Iced_coffee_%28Eiskaffee%29.jpg/500px-Iced_coffee_%28Eiskaffee%29.jpg',
     Lassi: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Salt_lassi.jpg/500px-Salt_lassi.jpg',
-    'Mango Lassi': '/assets/mango-lassi.jpg',
+    'Mango Lassi': '/assets/mango-lassi.webp',
     'Medu Vada': 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Medu_Vada.JPG/500px-Medu_Vada.JPG',
     'Upma': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/A_photo_of_Upma.jpg/500px-A_photo_of_Upma.jpg',
     'Tandoori Chicken': 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Chickentandoori.jpg/500px-Chickentandoori.jpg',
@@ -114,6 +114,12 @@ const menuImage = (item) => {
     'https://images.unsplash.com/photo-1543352634-99a5d6f0c7e1?auto=format&fit=crop&w=800&q=70'
   return { primary, fallback: primary }
 }
+// Small version of a dish photo for the 64px thumbnails in menu lists. The dish details keep the full size.
+// 250px is one of the widths Wikimedia serves; Pexels and Unsplash resize to any width.
+const thumb = (url) =>
+  url
+    .replace(/^(https:\/\/upload\.wikimedia\.org\/.+\/)500px-/, '$1250px-')
+    .replace(/^(https:\/\/images\.(?:pexels|unsplash)\.com\/.+[?&]w=)\d+/, '$1240')
 const line = (a, b) => `<div class="line"><div>${a}</div><div class="flex">${b}</div></div>`
 const metric = (label, n, sub, dark = false) =>
   `<article class="card ${dark ? 'dark' : ''}"><small>${label}</small><span class="big">${esc(n)}</span><small>${sub}</small></article>`

@@ -12,7 +12,7 @@ let pub = { rooms: [], menu: [] },
 // Three hero slides; each CTA opens the matching booking mode.
 const slides = [
   ['Welcome to BookNFeast', 'Book your stay, feast your way', 'Comfortable rooms and a dinner table, reserved together in one booking.', 'Book your stay', 'both', '/assets/butter-chicken.webp'],
-  ['Dining', 'Every flavour tells a story', 'North and South Indian classics, fresh from our kitchen every evening.', 'Reserve a table', 'dinner', '/assets/fish-curry.jpg'],
+  ['Dining', 'Every flavour tells a story', 'North and South Indian classics, fresh from our kitchen every evening.', 'Reserve a table', 'dinner', '/assets/fish-curry.webp'],
   ['Stay', 'Your perfect escape awaits', 'Quiet rooms from Standard to Presidential, with check-in handled at the desk.', 'Find a room', 'room', 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=70'],
 ]
 const reducedMotion = () => document.documentElement.dataset.motion === 'reduced' || (document.documentElement.dataset.motion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -41,9 +41,9 @@ const venue = {
   chef: { name: 'Chef Arjun Rao', note: 'Our head chef cooks North and South Indian classics from family recipes, with a tandoor fired every evening.' },
   gallery: [
     ['/assets/butter-chicken.webp', 'Butter chicken'],
-    ['/assets/fish-curry.jpg', 'Fish curry'],
-    ['/assets/aloo-paratha.jpg', 'Aloo paratha'],
-    ['/assets/mango-lassi.jpg', 'Mango lassi'],
+    ['/assets/fish-curry.webp', 'Fish curry'],
+    ['/assets/aloo-paratha.webp', 'Aloo paratha'],
+    ['/assets/mango-lassi.webp', 'Mango lassi'],
   ],
   reviews: [
     ['Priya S.', 'Booked a Deluxe room and dinner in one go. The table was ready when we came down.'],
@@ -165,7 +165,7 @@ function dishes() {
   return shown
     .map((m) => {
       const { primary, fallback } = menuImage(m)
-      return `<button type="button" class="landing-dish" data-act="dish-info" data-value="${esc(m.name)}"><img class="dish-photo" src="${primary}" data-fallback="${fallback}" alt="" loading="lazy" decoding="async"${noCookies(primary)}><div><h3>${vegMark(m)}${esc(m.name)}</h3><small class="muted">${esc(m.category)}</small></div><strong>${money(m.price)}</strong></button>`
+      return `<button type="button" class="landing-dish" data-act="dish-info" data-value="${esc(m.name)}"><img class="dish-photo" src="${thumb(primary)}" data-fallback="${thumb(fallback)}" alt="" loading="lazy" decoding="async"${noCookies(primary)}><div><h3>${vegMark(m)}${esc(m.name)}</h3><small class="muted">${esc(m.category)}</small></div><strong>${money(m.price)}</strong></button>`
     })
     .join('')
 }
@@ -212,7 +212,7 @@ function order() {
                 .filter((m) => m.category === c)
                 .map((m) => {
                   const q = basket[m.id] || 0
-                  return `<div class="order-row"><img class="dish-photo" src="${menuImage(m).primary}" data-fallback="${menuImage(m).fallback}" alt="" loading="lazy" decoding="async"${noCookies(menuImage(m).primary)}><div><b>${vegMark(m)}${esc(m.name)}</b><small class="muted">${money(m.price)}</small></div><div class="qty">${q ? btn('−', 'basket', 'mini', m.id + ':-1') + `<output aria-label="Quantity of ${esc(m.name)}">${q}</output>` : ''}${btn(q ? '+' : 'Add', 'basket', 'mini', m.id + ':1')}</div></div>`
+                  return `<div class="order-row"><img class="dish-photo" src="${thumb(menuImage(m).primary)}" data-fallback="${thumb(menuImage(m).fallback)}" alt="" loading="lazy" decoding="async"${noCookies(menuImage(m).primary)}><div><b>${vegMark(m)}${esc(m.name)}</b><small class="muted">${money(m.price)}</small></div><div class="qty">${q ? btn('−', 'basket', 'mini', m.id + ':-1') + `<output aria-label="Quantity of ${esc(m.name)}">${q}</output>` : ''}${btn(q ? '+' : 'Add', 'basket', 'mini', m.id + ':1')}</div></div>`
                 })
                 .join(''),
           )
