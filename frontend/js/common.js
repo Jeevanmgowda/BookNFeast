@@ -32,8 +32,9 @@ const tag = (v) => `<span class="badge badge-blue">${esc(v)}</span>`
 const line = (a, b) => `<div class="line"><div>${a}</div><div class="flex">${b}</div></div>`
 const metric = (label, n, sub, dark = false) =>
   `<article class="card ${dark ? 'dark' : ''}"><small>${label}</small><span class="big">${esc(n)}</span><small>${sub}</small></article>`
-let mode = 'live',
-  state,
+// Shared by the guest site (guest.js) and the staff app (admin.js). Each site defines
+// allowed(), shell(), login(), render(), signin() and siteAction().
+let state,
   page = 'home',
   register = false,
   timer,
@@ -43,8 +44,6 @@ let mode = 'live',
   cart = [],
   draftInput,
   filters = {}
-const badge = () =>
-  mode === 'demo' ? '<span class="badge badge-yellow">Demo · simulated</span>' : tag('Live')
 const role = () => state.user.role
 const manager = () => role() === 'manager'
 const guest = () => role() === 'guest'
@@ -61,26 +60,14 @@ const pages = {
   staff: 'Staff',
   reports: 'Reports',
 }
-function allowed() {
-  if (manager()) return Object.keys(pages)
-  if (guest()) return ['home', 'book', 'bookings', 'menuItems']
-  return role() === 'desk'
-    ? ['home', 'book', 'bookings', 'rooms', 'guests']
-    : ['home', 'book', 'tables', 'orders', 'menuItems']
-}
-let browserDemo = false
 async function api(path, body) {
-  if (browserDemo && mode === 'demo') return window.practiceRequest(path, body)
-  const r = await fetch('/api/' + mode + '/' + path, {
+  const r = await fetch('/api/' + path, {
     method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', 'X-BNF-Mode': mode },
+    headers: { 'Content-Type': 'application/json', 'X-BNF': '1' },
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = await r.json()
-  if (r.status === 401 && state) {
-    sessionStorage.removeItem('bnf-mode')
-    login()
-  }
+  if (r.status === 401 && state) login()
   if (!r.ok) throw Object.assign(Error(data.error), { status: r.status })
   return data
 }
@@ -95,154 +82,22 @@ function error(e) {
   else notice(e.message)
 }
 function dialog(title, body) {
-  modal.innerHTML = `<div class="modal-header"><h2 id="modal-title" class="modal-title">${esc(title)}</h2><div class="flex">${badge()}<button aria-label="Close" class="modal-close" data-act="close">✕</button></div></div><div class="modal-body stack"><div class="error" role="alert"></div>${body}</div>`
+  modal.innerHTML = `<div class="modal-header"><h2 id="modal-title" class="modal-title">${esc(title)}</h2><div class="flex"><button aria-label="Close" class="modal-close" data-act="close">✕</button></div></div><div class="modal-body stack"><div class="error" role="alert"></div>${body}</div>`
   if (!modal.open) modal.showModal()
-}
-function login() {
-  modal.close()
-  state = null
-  page = 'home'
-  review = back = draftInput = null
-  cart = []
-  filters = {}
-  choices = {}
-  app.innerHTML = ''
-  shell(register ? 'Guest Sign Up' : 'Admin Sign In')
-  modal.innerHTML = `<div class="modal-header"><h2 class="modal-title" id="modal-title">${register ? 'Guest Sign Up' : 'Admin Sign In'}</h2><button aria-label="Close" class="modal-close" data-act="close">✕</button></div>
-  <div class="modal-body"><div class="error" role="alert"></div>
-  <form id="auth">
-    <div class="form-group"><label for="admin-user">Username</label><input id="admin-user" name="username" required autocomplete="username" placeholder="${register ? 'Choose a username' : 'admin'}"></div>
-    <div class="form-group"><label for="admin-pass">Password</label><input id="admin-pass" type="password" name="password" required autocomplete="${register ? 'new-password' : 'current-password'}" placeholder="${register ? 'At least 10 characters' : '••••••••'}"></div>
-  </form>
-  <small>${register ? 'Already registered?' : 'Guests can also sign in here.'} <button class="text-link" data-act="register">${register ? 'Sign In' : 'Create guest account'}</button></small>
-  <details class="demo-options"><summary>Explore demo · simulated data</summary><div class="flex">${[
-    ['manager', 'Manager'],
-    ['desk', 'Front desk'],
-    ['service', 'Service'],
-    ['guest', 'Guest'],
-  ]
-    .map(([v, l]) => btn(l, 'demo', 'mini', v))
-    .join('')}</div></details></div>
-  <div class="modal-footer"><button class="btn btn-secondary" type="reset" form="auth">Clear</button><button class="btn btn-primary" type="submit" form="auth">${register ? 'Sign Up' : 'Sign In'}</button></div>`
-  if (browserDemo) {
-    shell('Explore BookNFeast')
-    $('#topbar-action').textContent = 'Explore demo'
-    $('#modal-title').textContent = 'Explore BookNFeast'
-    $('#auth + small').remove()
-    $('#auth').outerHTML = '<p>Live bookings are unavailable. Use fictional data. Demo changes stay in this tab until midnight in India or until you close it.</p>'
-    $('.demo-options').open = true
-    $('.modal-footer').innerHTML = btn('Reset demo', 'reset-demo')
-  }
-  modal.showModal()
-}
-function shell(title) {
-  $('#page-title').textContent = title
-  $('#data-mode').innerHTML = state ? badge() : ''
-  $('#topbar-action').textContent = state ? 'Sign Out' : 'Admin Sign In'
-  $('#topbar-action').className = 'btn btn-sm ' + (state ? 'btn-secondary' : 'btn-primary')
-  $('#topbar-action').dataset.act = state ? 'logout' : 'signin'
-  $('#command-btn').disabled = $('#global-search').disabled = !state
-  $('.user-avatar').textContent = state ? state.user.username[0].toUpperCase() : '?'
-  $('.user-name').textContent = state ? state.user.username : 'Guest'
-  $('.user-role').textContent = state ? role() : 'Please sign in'
-  document.querySelectorAll('.nav-link').forEach((a) => {
-    a.hidden = !!state && !allowed().includes(a.dataset.page)
-    a.classList.toggle('active', !!state && a.dataset.page === page)
-  })
-  document
-    .querySelectorAll('.nav-group')
-    .forEach((g) => (g.hidden = !g.querySelector('.nav-link:not([hidden])')))
-  $('#sidebar').classList.remove('mobile-open')
 }
 function records(key) {
   if (key !== 'rooms') return state[key] || []
   const occupied = new Set(state.bookings.filter((b) => b.status === 'checked-in').map((b) => b.roomId))
   return state.rooms.map((r) => (occupied.has(r.id) ? { ...r, status: 'occupied' } : r))
 }
-function getOperationalSnapshot() {
-  const rooms = records('rooms')
-  return {
-    mode: mode === 'demo' ? 'Demo · simulated' : 'Live',
-    confirmedBookings: state.bookings.filter(
-      (b) => b.roomId && b.status === 'confirmed' && b.checkIn === state.today,
-    ).length,
-    maintenanceRooms: rooms.filter((r) => r.status === 'maintenance').length,
-    reservedTables: new Set(
-      state.reservations
-        .filter((r) => r.date === state.today && r.status === 'confirmed')
-        .map((r) => r.tableId),
-    ).size,
-    occupancy: Math.round((rooms.filter((r) => r.status === 'occupied').length * 100) / (rooms.length || 1)),
-  }
-}
-function emptyState(icon, title, sub) {
-  return `<div class="empty-state"><div class="empty-state-icon">${icon}</div><h3>${title}</h3><p>${sub}</p></div>`
-}
 function navigate(k) {
   filters = {}
   render(k)
-}
-function openCommandCenter(query = '') {
-  dialog(
-    'Command Center',
-    `<input type="search" aria-label="Search records" id="command-query" placeholder="Search rooms, guests, orders..." value="${esc(query)}">
-  <div class="flex">${btn('Ask Feast', 'chat', 'primary')}${btn('Create Booking', 'nav', '', 'book')}${manager() ? btn('View Reports', 'nav', '', 'reports') : ''}</div><div id="matches"></div>`,
-  )
-  const input = $('#command-query')
-  input.oninput = () => {
-    const term = input.value.trim().toLowerCase()
-    const items = []
-    for (const k of allowed()) {
-      if (!Array.isArray(state[k])) continue
-      for (const x of state[k]) {
-        const title = [
-          pages[k],
-          x.name,
-          x.number,
-          x.type,
-          x.guestName,
-          x.roomNumber,
-          x.tableNumber,
-          x.status,
-          x.id.slice(0, 8),
-        ]
-          .filter(Boolean)
-          .join(' · ')
-        if (title.toLowerCase().includes(term)) items.push([k, title])
-      }
-    }
-    $('#matches').innerHTML = term
-      ? list(items.slice(0, 10), ([k, title]) => btn(title, 'nav', 'mini', k))
-      : allowed()
-          .map((k) => btn(pages[k], 'nav', 'mini', k))
-          .join(' ')
-  }
-  input.oninput()
-  input.focus()
-}
-async function signin(data) {
-  mode = data.as ? 'demo' : 'live'
-  await api('login', data)
-  await refresh('dashboard')
-  sessionStorage.setItem('bnf-mode', mode)
 }
 async function refresh(next = page) {
   state = await api('state')
   render(next)
 }
-function render(next) {
-  modal.close()
-  page = allowed().includes(next) ? next : 'home'
-  shell(pages[page])
-  if (page === 'dashboard' && manager()) renderDashboard(app)
-  else if (page === 'home' && manager()) renderHome(app)
-  else {
-    app.innerHTML = `<div class="stack"><div class="error" role="alert"></div><div class="page-header"><div><h2>${pages[page]}</h2><div class="page-header-sub">${Array.isArray(state[page]) ? state[page].length + ' records' : fmt(state.today)}</div></div><div class="flex">${btn('Refresh', 'refresh', 'mini')}${!['bookings', 'home', 'reports'].includes(page) ? '' : btn('+ New Booking', 'nav', 'primary mini', 'book')}</div></div>
-      ${({ home, book, bookings, orders, reports }[page] || catalog)()}</div>`
-  }
-  window.scrollTo(0, 0)
-}
-
 function stay(b, asRow = false) {
   const active = ['confirmed', 'checked-in'].includes(b.status)
   const actions =
@@ -308,20 +163,6 @@ function chart(report) {
     'Completed sales',
     `<small>Last seven full days · INR</small><div class="chart">${report.recent.map((x) => `<button type="button" class="bar" data-act="sales" data-value="${x.date}" aria-label="Sales for ${fmt(x.date)}" title="${money(x.total)}"><small>${x.total >= 1000 ? (x.total / 1000).toFixed(1) + 'k' : x.total}</small><i style="height:${Math.round((137 * x.total) / max)}px"></i><small>${fmt(x.date).slice(0, 3)}</small></button>`).join('')}</div>`,
   )
-}
-function home() {
-  if (guest())
-    return (
-      `<div class="page-hero guest-banner"><div class="hero-content"><div class="hero-title">Plan your visit</div><div class="hero-text">Choose a stay, a dinner table or both.</div>${btn('Find availability', 'nav', 'accent', 'book')}</div></div>` +
-      card('Your reservations', list(state.bookings, stay))
-    )
-  if (role() === 'service') return orders() + tableView()
-  const { today: t, bookings: b, rooms, report: r } = state
-  const arriving = b.filter((x) => x.roomId && x.status === 'confirmed' && x.checkIn === t)
-  const inHouse = b.filter((x) => x.status === 'checked-in')
-  const out = inHouse.filter((x) => x.checkOut <= t)
-  return `<div class="stats">${metric('In house', inHouse.length, 'of ' + rooms.length + ' rooms', true)}${metric('Arrivals', arriving.length, 'Due today')}${metric('Departures', out.length, 'Due by today')}${r ? metric('Weekly sales', money(sum(r.recent.map((x) => x.total))), 'Last 7 full days') : metric('Guests', state.guests.length, 'In directory')}</div>
-  <div class="split">${r ? chart(r) : card('Departures', list(out, stay))}${card('Shift notes', `<div class="stack"><p>${arriving.length} arrivals to check in and ${out.length} departures due.</p>${r ? `<p>${state.orders.filter((o) => o.status === 'active').length} active orders · ${r.anomalies.length} unusual sales days</p>` : ''}${btn('Ask about today →', 'chat', 'accent')}</div>`, 'dark')}</div>${card('Today’s arrivals', list(arriving, stay))}${card('Currently staying', list(inHouse, stay))}`
 }
 function tableView() {
   return card(
@@ -396,7 +237,7 @@ function catalogForm() {
     tables: ['number', 'section', 'capacity'],
     menuItems: ['name', 'category', 'price'],
     guests: ['name', 'phone'],
-    staff: browserDemo ? ['username'] : ['username', 'password'],
+    staff: ['username', 'password'],
   }
   dialog(
     'Add to ' + pages[page],
@@ -589,7 +430,7 @@ async function ask(message) {
   answer.textContent = 'Checking…'
   const a = await api('assistant', { message })
   back = a
-  answer.innerHTML = `<small>${esc(a.engine)} · ${mode}</small><p>${esc(a.message)}</p>${a.action ? btn(a.action === 'review' ? 'Review change' : 'Open ' + pages[a.action], 'follow', 'accent') : ''}`
+  answer.innerHTML = `<small>${esc(a.engine)}</small><p>${esc(a.message)}</p>${a.action ? btn(a.action === 'review' ? 'Review change' : 'Open ' + pages[a.action], 'follow', 'accent') : ''}`
 }
 async function action(k, v) {
   switch (k) {
@@ -598,19 +439,10 @@ async function action(k, v) {
       return render('orders')
     case 'signin':
       return login()
-    case 'register':
-      register = !register
-      return login()
-    case 'reset-demo':
-      sessionStorage.removeItem('bnf-practice-v1')
-      return notice('Demo reset')
-    case 'demo':
-      return signin({ as: v })
     case 'logout':
       try {
         await api('logout', {})
       } finally {
-        sessionStorage.removeItem('bnf-mode')
         register = false
         login()
       }
@@ -697,6 +529,8 @@ async function action(k, v) {
         ['room', 'dinner', 'both'].includes(review.kind) && role() !== 'service' ? 'bookings' : page,
       )
     }
+     default:
+      return siteAction(k, v)
   }
 }
 async function submit(form) {
@@ -769,65 +603,8 @@ document.addEventListener('input', (e) => {
   }
 })
 document.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey) && state) {
-    e.preventDefault()
-    openCommandCenter()
-    return
-  }
   if (e.key === '/' && state && !modal.open && !e.target.closest('input,select')) {
     e.preventDefault()
     chat()
   }
 })
-$('#menu-toggle').onclick = () => {
-  if (innerWidth <= 900) $('#sidebar').classList.toggle('mobile-open')
-  else {
-    $('#sidebar').classList.toggle('collapsed')
-    $('#main-content').classList.toggle('expanded')
-  }
-}
-$('#main-content').addEventListener('click', (e) => {
-  if (!e.target.closest('#menu-toggle')) $('#sidebar').classList.remove('mobile-open')
-})
-document.querySelectorAll('.nav-link').forEach(
-  (a) =>
-    (a.onclick = (e) => {
-      e.preventDefault()
-      if (!state) return login()
-      navigate(a.dataset.page)
-    }),
-)
-$('#command-btn').onclick = () => openCommandCenter()
-$('#global-search').oninput = (e) => {
-  if (e.target.value) {
-    openCommandCenter(e.target.value)
-    e.target.value = ''
-  }
-}
-function clock() {
-  $('#topbar-time').textContent = new Date().toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Kolkata',
-  })
-}
-clock()
-setInterval(clock, 30000)
-async function start() {
-  try {
-    const response = await fetch('/api/capabilities', {cache:'no-store'})
-    browserDemo = response.ok && (await response.json()).database === false
-  } catch {
-    notice('Could not check service status. Try reloading.')
-  }
-  login()
-const lastMode = sessionStorage.getItem('bnf-mode')
-if (lastMode === 'demo' || (!browserDemo && lastMode === 'live')) {
-  mode = lastMode
-  refresh('dashboard').catch(() => {
-    sessionStorage.removeItem('bnf-mode')
-    login()
-  })
-}
-}
-start()

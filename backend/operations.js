@@ -2,11 +2,11 @@ const {today,now}=require('./time')
 const {check,clean,number}=require('./actions')
 const {insights}=require('./insights')
 const identity=({id,role,username})=>({id,role,username})
-async function state({ user, db, mode }) {
+async function state({ user, db }) {
   const role = user.role,
     manager = role === 'manager',
     guest = role === 'guest'
-  const data = { user: identity(user), today: today(), mode }
+  const data = { user: identity(user), today: today() }
   async function read(name, filter = {}, limit = 0) {
     data[name] = await db
       .collection(name)

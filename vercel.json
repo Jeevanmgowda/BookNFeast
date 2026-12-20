@@ -19,6 +19,7 @@
     { "src": "/api/(.*)", "dest": "backend/server.js" },
     { "src": "/assets/(.*)", "dest": "assets/$1" },
     { "src": "/(.*\\.(?:css|js|svg|png|jpg|jpeg|gif|ico|webp|woff|woff2|ttf|eot))$", "dest": "frontend/$1" },
+    { "src": "/admin/?", "dest": "frontend/admin/index.html" },
     { "src": "/(.*)", "dest": "frontend/index.html" }
   ]
 }

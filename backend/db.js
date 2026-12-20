@@ -3,9 +3,8 @@ const bcrypt = require('bcryptjs')
 const { randomUUID } = require('crypto')
 require('dotenv').config({ path: require('path').join(__dirname, '.env') })
 
-// Postgres store. Each collection is a table of JSONB documents and each mode
-// (live, demo) is its own schema. The small query API mirrors the in-tab store in
-// practice.js, so actions.js and operations.js run unchanged on both.
+// Postgres store. Each collection is a table of JSONB documents in one schema,
+// behind a small document-style query API used by actions.js and operations.js.
 let pool
 function connect() {
   const url = process.env.DATABASE_URL
@@ -153,10 +152,10 @@ function database(schema) {
   }
   return { collection, client, schema, command: () => run(null, 'SELECT 1') }
 }
-async function getDb(mode) {
-  if (!['live', 'demo'].includes(mode)) throw Error('Invalid mode')
+// Schema name kept from the old live/demo split so existing data stays put.
+async function getDb() {
   connect()
-  return database('booknfeast_' + mode)
+  return database('booknfeast_live')
 }
 async function close() {
   if (pool) await pool.end()
@@ -186,8 +185,8 @@ const lookups = [
   ['sessions', 'expires'],
   ['drafts', 'expires'],
 ]
-async function initialize(mode) {
-  const db = await getDb(mode)
+async function initialize() {
+  const db = await getDb()
   const s = quote(db.schema)
   await db.client.withSession((session) =>
     session.withTransaction(async () => {
@@ -203,26 +202,16 @@ async function initialize(mode) {
         await run(session, `CREATE INDEX IF NOT EXISTS ${quote(name + '_' + key + '_i')} ON ${s}.${quote(name)} ((doc->>'${key}'))`)
     }),
   )
-  if (mode === 'live') {
-    const password = process.env.BNF_ADMIN_PASSWORD
-    if (!(await db.collection('users').findOne({ username: 'admin' }))) {
-      if (!password || password.length < 12)
-        throw Error('Set BNF_ADMIN_PASSWORD (12+ characters) before live initialization')
-      await db.collection('users').insertOne({
-        id: randomUUID(),
-        username: 'admin',
-        role: 'manager',
-        hash: await bcrypt.hash(password, 12),
-      })
-    }
-  } else if (!(await db.collection('rooms').countDocuments())) {
-    const data = require('./demo')()
-    await db.client.withSession((s) =>
-      s.withTransaction(async () => {
-        for (const [name, rows] of Object.entries(data))
-          if (rows.length) await db.collection(name).insertMany(rows, { session: s })
-      }),
-    )
+  const password = process.env.BNF_ADMIN_PASSWORD
+  if (!(await db.collection('users').findOne({ username: 'admin' }))) {
+    if (!password || password.length < 12)
+      throw Error('Set BNF_ADMIN_PASSWORD (12+ characters) before live initialization')
+    await db.collection('users').insertOne({
+      id: randomUUID(),
+      username: 'admin',
+      role: 'manager',
+      hash: await bcrypt.hash(password, 12),
+    })
   }
   await db.command()
 }

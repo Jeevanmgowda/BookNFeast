@@ -1,6 +1,6 @@
 -- Reporting queries for the BookNFeast Postgres database.
 -- Each table stores one JSONB document per row in the column "doc".
--- Run against the live schema (swap in booknfeast_demo for the demo data):
+-- Run against the app schema:
 SET search_path TO booknfeast_live;
 
 -- ============================================================
