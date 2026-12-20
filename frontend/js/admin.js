@@ -62,12 +62,13 @@ function render(next) {
   page = allowed().includes(next) ? next : 'dashboard'
   if (fromHash() !== page) location.hash = '/' + page
   shell(pages[page])
-  if (page === 'dashboard' && manager()) {
-    renderDashboard(app)
-    app.insertAdjacentHTML('afterbegin', setupChecklist())
+  if (page === 'dashboard') {
+    if (manager()) renderDashboard(app)
+    else app.innerHTML = `<div class="error" role="alert"></div>` + (role() === 'desk' ? deskDashboard : serviceDashboard)()
+    if (manager()) app.querySelector('.dash-head').insertAdjacentHTML('afterend', setupChecklist())
   } else
     app.innerHTML = `<div class="stack"><div class="error" role="alert"></div><div class="page-header"><div><h2>${pages[page]}</h2><div class="page-header-sub">${Array.isArray(state[page]) ? state[page].length + ' records' : fmt(state.today)}</div></div><div class="flex">${btn('Refresh', 'refresh', 'mini')}${['bookings', 'dashboard', 'reports'].includes(page) && role() !== 'service' ? btn('+ New Booking', 'nav', 'primary mini', 'book') : ''}</div></div>
-      ${({ dashboard: role() === 'desk' ? deskDashboard : serviceDashboard, book, bookings, orders, reports, activity }[page] || catalog)()}</div>`
+      ${({ book, bookings, orders, reports, activity }[page] || catalog)()}</div>`
   window.scrollTo(0, 0)
 }
 function activity() {
@@ -103,19 +104,6 @@ function setupChecklist() {
     'setup-checklist',
   )
 }
-function deskDashboard() {
-  const { today: t, bookings: b, rooms } = state
-  const arriving = b.filter((x) => x.roomId && x.status === 'confirmed' && x.checkIn === t)
-  const inHouse = b.filter((x) => x.status === 'checked-in')
-  const out = inHouse.filter((x) => x.checkOut <= t)
-  return `<div class="stats">${metric('In house', inHouse.length, 'of ' + rooms.length + ' rooms', true)}${metric('Arrivals', arriving.length, 'Due today')}${metric('Departures', out.length, 'Due by today')}${metric('Guests', state.guests.length, 'In directory')}</div>
-  ${card('Today’s arrivals', list(arriving, stay))}${card('Due to check out', list(out, stay))}${card('Currently staying', list(inHouse, stay))}${calendar()}`
-}
-function serviceDashboard() {
-  const t = state.tables
-  return `<div class="stats">${metric('Tables free', t.filter((x) => x.status === 'available').length, 'of ' + t.length, true)}${metric('Active orders', state.orders.filter((o) => o.status === 'active').length, 'Open bills')}${metric('Seatings today', state.reservations.filter((r) => r.status === 'confirmed' && r.date === state.today).length, 'Confirmed')}${metric('Dishes', state.menuItems.filter((m) => m.available).length, 'Available')}</div>
-  <div class="table-grid">${list(t, tableCard)}</div>${tableView()}${orders()}`
-}
 async function siteAction(k, v) {
   if (k === 'starter') {
     await api('catalog', { collection: 'starter' })
@@ -140,9 +128,6 @@ function getOperationalSnapshot() {
     ).size,
     occupancy: Math.round((rooms.filter((r) => r.status === 'occupied').length * 100) / (rooms.length || 1)),
   }
-}
-function emptyState(icon, title, sub) {
-  return `<div class="empty-state"><div class="empty-state-icon">${icon}</div><h3>${title}</h3><p>${sub}</p></div>`
 }
 function openCommandCenter(query = '') {
   dialog(
