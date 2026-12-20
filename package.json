@@ -7,6 +7,7 @@
     "install:backend": "npm --prefix backend install",
     "build": "npm run install:backend",
     "start": "npm --prefix backend start",
+    "dev": "node backend/dev.js",
     "test": "node backend/test.js",
     "test:browser": "node backend/test.js --browser",
     "db:init": "npm --prefix backend run db:init"

@@ -51,17 +51,27 @@ async function state({ user, db }) {
 // The original sample catalog: 15 rooms, 20 tables, 28 dishes. Only fills collections that are still empty.
 async function starter(db) {
   const { buildSeedRecords } = require('./seed-data')
-  const rows = { rooms: [], tables: [], menuItems: [] }
+  const rows = { rooms: [], tables: [], menuItems: [], guests: [], staff: [] }
+  // Four room categories; sample guests and a staff roster (no sign-in accounts) for demos.
+  const types = [
+    ['Standard', 2, 2500, 'AC, WiFi, TV'],
+    ['Deluxe', 2, 4500, 'AC, WiFi, TV, city view'],
+    ['Suite', 4, 8000, 'AC, WiFi, TV, lounge, bathtub'],
+    ['Presidential', 4, 15000, 'AC, WiFi, TV, lounge, terrace, butler'],
+  ]
   for (const { collection: c, record: r } of buildSeedRecords()) {
     if (c === 'rooms') {
-      const i = rows.rooms.length
-      rows.rooms.push({ number: r.number, floor: r.floor, type: ['Standard', 'Deluxe', 'Suite'][i % 3], capacity: i % 3 === 2 ? 4 : 2, pricePerNight: [2500, 4500, 8000][i % 3], amenities: r.amenities, status: 'available' })
+      const [type, capacity, pricePerNight, amenities] = types[rows.rooms.length % 4]
+      rows.rooms.push({ number: r.number, floor: r.floor, type, capacity, pricePerNight, amenities, status: 'available' })
     } else if (c === 'tables') rows.tables.push({ number: String(r.number), capacity: r.capacity, section: r.section, status: 'available' })
     else if (c === 'menuItems') rows.menuItems.push({ name: r.name, category: r.category, price: r.price, description: r.description, available: true })
+    else if (c === 'guests' || c === 'staff') rows[c].push({ ...r, id: undefined, createdAt: undefined })
   }
   const added = {}
   for (const [c, list] of Object.entries(rows)) {
-    if (await db.collection(c).countDocuments({})) continue
+    // Staff sign-in accounts don't count: the roster is added once, beside them.
+    const existing = await db.collection(c).find({}).toArray()
+    if (c === 'staff' ? existing.some((s) => !s.userId) : existing.length) continue
     await db.collection(c).insertMany(list.map((x) => ({ ...x, id: crypto.randomUUID(), createdAt: now() })))
     added[c] = list.length
   }

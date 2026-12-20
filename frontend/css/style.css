@@ -41,10 +41,10 @@ html {
 }
 
 body {
-  font-family: 'Manrope', sans-serif;
-  background: radial-gradient(900px 600px at 12% 8%, rgba(37, 99, 235, 0.12), transparent 60%),
-    radial-gradient(780px 520px at 90% 0%, rgba(14, 165, 163, 0.12), transparent 60%),
-    linear-gradient(180deg, #f7f8fc 0%, #eef2f7 55%, #f8fafc 100%);
+  font-family: var(--font-body);
+  background: radial-gradient(900px 600px at 12% 8%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
+    radial-gradient(780px 520px at 90% 0%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 60%),
+    var(--bg-base);
   color: var(--text-primary);
   display: flex;
   min-height: 100vh;
@@ -55,7 +55,7 @@ body::before {
   content: '';
   position: fixed;
   inset: 0;
-  background: repeating-linear-gradient(45deg, rgba(15, 23, 42, 0.04) 0, rgba(15, 23, 42, 0.04) 1px, transparent 1px, transparent 16px);
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--text-primary) 4%, transparent) 0, color-mix(in srgb, var(--text-primary) 4%, transparent) 1px, transparent 1px, transparent 16px);
   opacity: 0.4;
   pointer-events: none;
   z-index: -1;
@@ -78,7 +78,7 @@ select,
 textarea {
   font-family: inherit;
   font-size: 0.9rem;
-  background: #ffffff;
+  background: var(--bg-surface);
   border: 1px solid var(--border);
   color: var(--text-primary);
   border-radius: 8px;
@@ -92,11 +92,11 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 select option {
-  background: #ffffff;
+  background: var(--bg-surface);
 }
 
 label {
@@ -111,7 +111,7 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: 'Sora', sans-serif;
+  font-family: var(--font-heading);
   font-weight: 700;
   letter-spacing: 0;
 }
@@ -120,7 +120,7 @@ h4 {
 .sidebar {
   width: var(--sidebar-w);
   min-height: 100vh;
-  background: rgba(255, 255, 255, 0.82);
+  background: color-mix(in srgb, var(--bg-surface) 82%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border-right: 1px solid var(--border);
@@ -150,7 +150,7 @@ h4 {
   height: 42px;
   border-radius: 12px;
   display: block;
-  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .brand-name {
@@ -207,7 +207,7 @@ h4 {
 }
 
 .nav-link.active {
-  background: rgba(37, 99, 235, 0.1);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
 }
 
@@ -244,13 +244,13 @@ h4 {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), #7dd3fc);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
   font-size: 0.9rem;
-  color: #ffffff;
+  color: var(--on-accent);
   flex-shrink: 0;
 }
 
@@ -283,7 +283,7 @@ h4 {
 /* ========== TOPBAR ========== */
 .topbar {
   height: var(--topbar-h);
-  background: rgba(255, 255, 255, 0.86);
+  background: color-mix(in srgb, var(--bg-surface) 86%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
@@ -335,8 +335,8 @@ h4 {
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+  background: var(--bg-surface);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--text-primary) 6%, transparent);
 }
 
 .topbar-search-icon {
@@ -364,7 +364,7 @@ h4 {
   padding: 2px 6px;
   font-size: 0.68rem;
   color: var(--text-muted);
-  background: #f1f5f9;
+  background: var(--bg-card-hover);
 }
 
 .topbar-time {
@@ -395,14 +395,14 @@ h4 {
 }
 
 .btn-primary {
-  background: linear-gradient(120deg, var(--accent), #38bdf8);
-  color: #fff;
-  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.24);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .btn-secondary {
@@ -467,14 +467,14 @@ h4 {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.2));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bg-surface) 92%, transparent), color-mix(in srgb, var(--bg-surface) 72%, transparent), color-mix(in srgb, var(--bg-surface) 20%, transparent));
 }
 
 .hero-content {
   position: relative;
   z-index: 1;
   max-width: 640px;
-  background: rgba(255, 255, 255, 0.76);
+  background: color-mix(in srgb, var(--bg-surface) 76%, transparent);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 18px 20px;
@@ -517,7 +517,7 @@ h4 {
 }
 
 .hero-chip {
-  background: rgba(248, 250, 252, 0.95);
+  background: color-mix(in srgb, var(--bg-card-hover) 95%, transparent);
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 6px 12px;
@@ -664,7 +664,7 @@ table {
 
 thead th {
   padding: 12px 16px;
-  background: rgba(241, 245, 249, 0.9);
+  background: color-mix(in srgb, var(--bg-card-hover) 90%, transparent);
   color: var(--text-secondary);
   font-size: 0.75rem;
   font-weight: 600;
@@ -687,7 +687,7 @@ tbody tr:last-child td {
 }
 
 tbody tr:hover td {
-  background: rgba(37, 99, 235, 0.06);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
 /* ========== BADGES ========== */
@@ -716,12 +716,12 @@ tbody tr:hover td {
 }
 
 .badge-blue {
-  background: rgba(59, 130, 246, 0.15);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
   color: var(--blue);
 }
 
 .badge-gray {
-  background: rgba(148, 163, 184, 0.14);
+  background: color-mix(in srgb, var(--text-muted) 14%, transparent);
   color: var(--text-secondary);
 }
 
@@ -763,7 +763,7 @@ tbody tr:hover td {
 /* ========== MODAL ========== */
 
 .modal {
-  background: rgba(255, 255, 255, 0.98);
+  background: color-mix(in srgb, var(--bg-surface) 98%, transparent);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   width: 90%;
@@ -852,7 +852,7 @@ tbody tr:hover td {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--bg-surface) 96%, transparent);
   border: 1px solid var(--border-strong);
   border-radius: 10px;
   padding: 12px 18px;
@@ -989,7 +989,7 @@ tbody tr:hover td {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at var(--spot-x, 50%) var(--spot-y, 0%), rgba(20, 184, 166, 0.14), transparent 42%);
+  background: radial-gradient(circle at var(--spot-x, 50%) var(--spot-y, 0%), color-mix(in srgb, var(--accent-2) 14%, transparent), transparent 42%);
   opacity: 0;
   transition: opacity var(--transition);
   pointer-events: none;
@@ -1171,7 +1171,7 @@ tbody tr:hover td {
 }
 
 .ops-panel {
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 18px;
@@ -1215,7 +1215,7 @@ tbody tr:hover td {
 }
 
 .revenue-mix {
-  background: rgba(248, 250, 252, 0.96);
+  background: color-mix(in srgb, var(--bg-card-hover) 96%, transparent);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 14px;
@@ -1237,7 +1237,7 @@ tbody tr:hover td {
 .floor-meter {
   height: 8px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.13);
+  background: color-mix(in srgb, var(--text-muted) 13%, transparent);
   overflow: hidden;
   margin-bottom: 14px;
 }
@@ -1246,12 +1246,12 @@ tbody tr:hover td {
 .floor-meter span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--accent), #14b8a6);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
   border-radius: inherit;
 }
 
 .mix-bar.restaurant span {
-  background: linear-gradient(90deg, var(--accent-2), #f59e0b);
+  background: linear-gradient(90deg, var(--accent-2), var(--gold));
 }
 
 .mix-note {
@@ -1272,7 +1272,7 @@ tbody tr:hover td {
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
-  background: rgba(248, 250, 252, 0.94);
+  background: color-mix(in srgb, var(--bg-card-hover) 94%, transparent);
   border: 1px solid var(--border);
   border-radius: 8px;
 }
@@ -1311,7 +1311,7 @@ tbody tr:hover td {
   gap: 12px;
   width: 100%;
   text-align: left;
-  background: rgba(248, 250, 252, 0.96);
+  background: color-mix(in srgb, var(--bg-card-hover) 96%, transparent);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
@@ -1321,7 +1321,7 @@ tbody tr:hover td {
   width: 38px;
   height: 38px;
   border-radius: 8px;
-  background: rgba(37, 99, 235, 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
   display: grid;
   place-items: center;
@@ -1393,7 +1393,7 @@ tbody tr:hover td {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.26);
+  background: color-mix(in srgb, var(--text-muted) 26%, transparent);
   border-radius: 10px;
 }
 
