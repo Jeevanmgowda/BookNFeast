@@ -269,3 +269,37 @@ body.guest-site {
   text-align: center;
   padding: 32px 16px;
 }
+/* Receipts: on screen inside the dialog; when printing, only the receipt shows. */
+.receipt-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--border);
+}
+.receipt-head img {
+  width: 40px;
+  height: 40px;
+}
+.receipt-head small {
+  display: block;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .receipt,
+  .receipt * {
+    visibility: visible;
+  }
+  .receipt {
+    position: fixed;
+    inset: 0;
+    padding: 24px;
+    background: #fff;
+    color: #000;
+  }
+  dialog::backdrop {
+    background: none;
+  }
+}

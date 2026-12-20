@@ -109,6 +109,7 @@ function stay(b, asRow = false) {
             ? btn('Check in', 'check-in', 'mini primary', b.id)
             : '') + btn('Cancel', 'cancel', 'mini', b.id)
         : btn('Check out', 'check-out', 'mini primary', b.id)
+  const slip = b.status === 'cancelled' ? '' : btn('Receipt', 'receipt', 'mini', b.id)
   if (asRow === true)
     return [
       '<strong>' + esc(b.guestName) + '</strong>',
@@ -118,12 +119,42 @@ function stay(b, asRow = false) {
       b.tableNumber ? 'T' + esc(b.tableNumber) + ' · ' + esc(b.time) : '—',
       money(b.amount),
       tag(b.status),
-      actions,
+      actions + slip,
     ]
   return line(
     `<b>${esc(b.guestName)}</b> · ${esc(b.roomNumber ? 'Room ' + b.roomNumber : 'Dining')} ${b.tableNumber ? ' · Table ' + esc(b.tableNumber) + ' at ' + esc(b.time) : ''}<small>${fmt(b.checkIn)} ${b.checkOut ? ' – ' + fmt(b.checkOut) : ''} · ${money(b.amount)} · ${esc(b.id.slice(0, 8))}</small>`,
-    tag(b.status) + actions,
+    tag(b.status) + actions + slip,
   )
+}
+// Printable booking confirmation or restaurant bill. Print CSS shows only .receipt.
+function receipt(id) {
+  const b = (state.bookings || []).find((x) => x.id === id)
+  const o = !b && (state.orders || []).find((x) => x.id === id)
+  const head = (title, when) =>
+    `<div class="receipt-head"><img src="/assets/booknfeast-logo.svg" alt=""><div><strong>BookNFeast</strong><small>${title} · ${esc(id.slice(0, 8))}</small><small>${esc(when)}</small></div></div>`
+  let body
+  if (b) {
+    const nights = b.checkOut ? (Date.parse(b.checkOut) - Date.parse(b.checkIn)) / 86400000 : 0
+    body =
+      head(b.status === 'checked-out' ? 'Stay receipt' : 'Booking confirmation', fmt(b.checkIn)) +
+      line('Guest', esc(b.guestName)) +
+      (b.roomNumber ? line('Room', esc(b.roomNumber)) + line('Stay', `${fmt(b.checkIn)} – ${fmt(b.checkOut)} · ${nights} night${nights === 1 ? '' : 's'}`) : '') +
+      (b.tableNumber ? line('Dinner', 'Table ' + esc(b.tableNumber) + ' at ' + esc(b.time)) : '') +
+      (b.party ? line('Guests', esc(b.party)) : '') +
+      line('Status', esc(b.status)) +
+      line('<b>Room total</b>', '<b>' + money(b.amount) + '</b>') +
+      '<small>Dinner reservations exclude food charges, which are billed at the table.</small>'
+  } else {
+    const subtotal = o.subtotal ?? o.items.reduce((a, i) => a + i.qty * i.price, 0)
+    body =
+      head('Restaurant bill', (o.completedAt || o.createdAt).slice(0, 16).replace('T', ' ')) +
+      line('Table', esc(o.tableNumber)) +
+      o.items.map((i) => line(esc(i.name) + ' × ' + i.qty, money(i.price * i.qty))).join('') +
+      line('Subtotal', money(subtotal)) +
+      line('Tax', money(o.tax ?? o.total - subtotal)) +
+      line('<b>Total</b>', '<b>' + money(o.total) + '</b>')
+  }
+  dialog('Receipt', `<div class="receipt">${body}</div><div class="flex no-print">${btn('Print', 'print-now', 'primary')}${btn('Close', 'close')}</div>`)
 }
 const lookup =
   '<input type="search" aria-label="Filter results" placeholder="Search these records…" id="lookup">'
@@ -367,7 +398,7 @@ function orders() {
   const order = (o) =>
     line(
       `<b>Table ${esc(o.tableNumber)} · ${money(o.total)}</b><small>${o.items.map((i) => esc(i.name) + ' × ' + i.qty).join(', ')}</small>`,
-      o.status === 'active' ? btn('Settle bill', 'complete', 'primary mini', o.id) : tag(o.status),
+      o.status === 'active' ? btn('Settle bill', 'complete', 'primary mini', o.id) : tag(o.status) + btn('Receipt', 'receipt', 'mini', o.id),
     )
   return (
     card(
@@ -537,6 +568,10 @@ async function action(k, v) {
       state[v].push(...rows)
       return render(page)
     }
+    case 'receipt':
+      return receipt(v)
+    case 'print-now':
+      return print()
     case 'staff-toggle': {
       const x = state.staff.find((y) => y.userId === v)
       await api('staff', { action: x.active === false ? 'activate' : 'deactivate', userId: v })
