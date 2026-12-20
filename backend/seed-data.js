@@ -127,7 +127,8 @@ function buildSeedRecords() {
     { name: 'Lassi', category: 'Beverages', price: 90, available: true, description: 'Sweet / Salted' },
     { name: 'Mango Lassi', category: 'Beverages', price: 120, available: true, description: 'Thick mango yogurt cooler' }
   ];
-  const menuItems = menuData.map(m => add('menuItems', m));
+  // Sample menu: chicken and fish dishes are the non-vegetarian ones.
+  const menuItems = menuData.map(m => add('menuItems', { ...m, veg: !/Chicken|Fish/.test(m.name) }));
   const menuByName = Object.fromEntries(menuItems.map(item => [item.name, item]));
 
   const tables = [];

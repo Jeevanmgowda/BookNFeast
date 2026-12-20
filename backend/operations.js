@@ -64,7 +64,7 @@ async function starter(db) {
       const [type, capacity, pricePerNight, amenities] = types[rows.rooms.length % 4]
       rows.rooms.push({ number: r.number, floor: r.floor, type, capacity, pricePerNight, amenities, status: 'available' })
     } else if (c === 'tables') rows.tables.push({ number: String(r.number), capacity: r.capacity, section: r.section, status: 'available' })
-    else if (c === 'menuItems') rows.menuItems.push({ name: r.name, category: r.category, price: r.price, description: r.description, available: true })
+    else if (c === 'menuItems') rows.menuItems.push({ name: r.name, category: r.category, price: r.price, description: r.description, veg: r.veg, available: true })
     else if (c === 'guests' || c === 'staff') rows[c].push({ ...r, id: undefined, createdAt: undefined })
   }
   const added = {}

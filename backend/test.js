@@ -53,7 +53,12 @@ async function run() {
     // Standard catalog fills only empty collections (room 900, and table 99 in the browser run, already exist).
     assert.deepEqual((await live('catalog', { collection: 'starter' })).added, { ...(browser ? {} : { tables: 20 }), menuItems: 28, guests: 10, staff: 10 })
     assert.deepEqual((await live('catalog', { collection: 'starter' })).added, {})
-    assert.equal((await json('public')).menu.length, 28)
+    const listed = await json('public')
+    assert.equal(listed.menu.length, 28)
+    // Starter dishes carry a verified veg flag; chicken and fish are the non-veg ones.
+    assert.equal(listed.menu.find((m) => m.name === 'Butter Chicken').veg, false)
+    assert.equal(listed.menu.find((m) => m.name === 'Dal Tadka').veg, true)
+    assert.ok(listed.rooms.every((r) => typeof r.amenities === 'string'))
     assert.ok((await db.collection('staff').find({}).toArray()).every((s) => !s.password && !s.passwordHash))
     await db.collection('menuItems').deleteMany({})
     await db.collection('guests').deleteMany({})

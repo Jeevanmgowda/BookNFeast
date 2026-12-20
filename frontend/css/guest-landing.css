@@ -15,7 +15,7 @@
   border-radius: var(--radius-lg);
   overflow: hidden;
   color: #fff;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.7)), url('/assets/butter-chicken.webp') center / cover;
+  background: #1b1310;
 }
 .landing-hero h1 {
   margin: 0;
@@ -281,5 +281,325 @@
   .ask-feast {
     right: 16px;
     bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Hero slideshow: crossfading slides, arrows, dots and a pause button. */
+.landing-hero {
+  display: block;
+  padding: 0;
+  min-height: min(82vh, 680px);
+}
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: clamp(28px, 6vw, 64px) clamp(28px, 6vw, 64px) 120px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 700ms ease, visibility 0s 700ms;
+}
+.hero-slide.active {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 700ms ease;
+}
+.hero-slide img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.04);
+  transition: transform 7s ease-out;
+}
+.hero-slide.active img {
+  transform: scale(1);
+}
+.hero-slide::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 30%, rgba(0, 0, 0, 0.72));
+}
+.landing-hero-text {
+  position: relative;
+  z-index: 1;
+}
+.landing-hero h2 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(34px, 5.5vw, 64px);
+  line-height: 1.05;
+}
+.landing-hero-text .flex {
+  margin-top: 22px;
+  align-items: center;
+  gap: 16px;
+}
+.hero-link {
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.hero-controls {
+  position: absolute;
+  z-index: 2;
+  right: clamp(16px, 4vw, 40px);
+  bottom: 64px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hero-arrow,
+.hero-pause {
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+.hero-pause {
+  padding: 0 14px;
+  font-size: 14px;
+}
+.hero-dots {
+  display: flex;
+  gap: 4px;
+}
+.hero-dots button {
+  width: 28px;
+  height: 40px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.hero-dots button::before {
+  content: '';
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.45);
+}
+.hero-dots [aria-current='true']::before {
+  background: #fff;
+}
+.hero-arrow:focus-visible,
+.hero-pause:focus-visible,
+.hero-dots button:focus-visible,
+.hero-link:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+/* The booking box floats over the bottom edge of the hero. */
+.quick-book {
+  position: relative;
+  z-index: 3;
+  margin: -48px clamp(12px, 3vw, 32px) 0;
+}
+html[data-motion='reduced'] .hero-slide,
+html[data-motion='reduced'] .hero-slide img {
+  transition: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) .hero-slide,
+  html:not([data-motion='full']) .hero-slide img {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Sticky header with a shadow once the page scrolls; phone menu below 760px. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  transition: box-shadow var(--transition);
+}
+.site-header.scrolled {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+}
+.site-nav .text-link {
+  position: relative;
+}
+.site-nav .text-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform 200ms ease;
+}
+.site-nav .text-link:hover::after,
+.site-nav .active::after {
+  transform: scaleX(1);
+}
+.nav-toggle {
+  display: none;
+}
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.skip-link:focus {
+  top: 12px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Menu search, veg markers and clickable dishes. */
+.menu-tools {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.menu-tools .chips {
+  margin: 0;
+}
+.menu-search input {
+  width: min(100%, 360px);
+  min-height: 44px;
+}
+button.landing-dish {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.landing-dish:hover h3 {
+  color: var(--accent);
+}
+.veg-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 1.5px solid;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.veg-mark::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.veg-mark.veg {
+  color: #1c7a3a;
+}
+.veg-mark.non-veg {
+  color: #a3261b;
+}
+html[data-mode='dark'] .veg-mark.veg {
+  color: #4cc174;
+}
+html[data-mode='dark'] .veg-mark.non-veg {
+  color: #f07468;
+}
+.detail-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  object-fit: cover;
+  background-size: cover;
+  background-position: center;
+}
+
+/* Booking progress and the confirmation page. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 14px;
+}
+.steps li span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.steps li.done {
+  color: var(--text-primary);
+}
+.steps li.done span {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.steps [aria-current='step'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.steps [aria-current='step'] span {
+  border-color: var(--accent);
+}
+.booking-done {
+  text-align: left;
+}
+.done-mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font-size: 28px;
+  animation: done-pop 400ms ease-out;
+}
+@keyframes done-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
   }
 }

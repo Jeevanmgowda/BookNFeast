@@ -147,6 +147,7 @@ let state,
   back,
   choices = {},
   cart = [],
+  done,
   draftInput,
   filters = {}
 const role = () => state.user.role
@@ -461,7 +462,42 @@ function catalogForm() {
     }<button class="btn btn-primary">Save record</button></form>`,
   )
 }
+// Guest booking progress: Search, Select, Review, Confirmed.
+const steps = (n) =>
+  guest()
+    ? `<ol class="steps" aria-label="Booking progress">${['Search', 'Select', 'Review', 'Confirmed']
+        .map((s, i) => `<li class="${i + 1 < n ? 'done' : ''}" ${i + 1 === n ? 'aria-current="step"' : ''}><span>${i + 1}</span>${s}</li>`)
+        .join('')}</ol>`
+    : ''
+function setStep(n) {
+  const el = $('.steps')
+  if (el) el.outerHTML = steps(n)
+}
+const summaryOf = (d) =>
+  Object.entries(d)
+    .filter(([key, v]) => !['id', 'tableId', 'roomId', 'kind', 'items'].includes(key) && v != null)
+    .map(([key, v]) =>
+      line(
+        esc(key.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())),
+        esc(['amount', 'total', 'subtotal', 'tax'].includes(key) ? money(v) : v),
+      ),
+    )
+    .join('')
+function confirmation(r) {
+  return (
+    steps(4) +
+    `<section class="card receipt booking-done"><div class="done-mark" aria-hidden="true">✓</div><h2 class="card-title">Reservation confirmed</h2>
+    <p>Booking reference <strong>${esc(r.id.slice(0, 8).toUpperCase())}</strong> · ${esc(r.kind === 'both' ? 'Room + dinner' : r.kind === 'room' ? 'Room' : 'Dinner')}</p>
+    <div>${summaryOf(r.data)}</div><small>Saved to your account. Changes and cancellations are in My reservations.</small>
+    <div class="flex">${btn('View my reservations', 'nav', 'primary', 'bookings')}${btn('Print confirmation', 'print-now')}</div></section>`
+  )
+}
 function book() {
+  if (done) {
+    const r = done
+    done = null
+    return confirmation(r)
+  }
   const f = filters,
     t = state.today
   const kinds =
@@ -474,6 +510,7 @@ function book() {
         ]
   const kind = f.kind || kinds[0][0]
   return (
+    steps(1) +
     card(
       'Find availability',
       `<form id="search" class="stack"><div class="grid">
@@ -507,8 +544,10 @@ async function search(f) {
       'Try another option',
       `<p>${room && !choices.rooms.length ? 'No matching rooms.' : 'No matching tables.'} Change the date or party size.</p>${f.kind === 'both' ? btn(choices.rooms.length ? 'Try room only' : 'Try dinner only', 'alternative', 'accent', choices.rooms.length ? 'room' : 'dinner') : ''}`,
     )
+    setStep(1)
     return
   }
+  setStep(2)
   result.innerHTML = card(
     'Choose your options',
     `<form id="reservation" class="stack">
@@ -611,15 +650,8 @@ async function draft(input) {
     throw e
   }
   const { data: d, kind: k } = review
-  const summary = Object.entries(d)
-    .filter(([key, v]) => !['id', 'tableId', 'roomId', 'kind', 'items'].includes(key) && v != null)
-    .map(([key, v]) =>
-      line(
-        esc(key.replace(/([A-Z])/g, ' $1')),
-        esc(['amount', 'total', 'subtotal', 'tax'].includes(key) ? money(v) : v),
-      ),
-    )
-    .join('')
+  const summary = summaryOf(d)
+  setStep(3)
   dialog(
     'Review · ' + k,
     `<div>${summary}${(d.items || []).map((i) => line(esc(i.name) + ' × ' + i.qty, money(i.price * i.qty))).join('')}</div>
@@ -799,6 +831,11 @@ async function action(k, v) {
       filters = {}
       cart = []
       notice('Confirmed · ' + review.id.slice(0, 8))
+      // Guests see a confirmation page with the reference; staff go to the bookings list.
+      if (guest() && ['room', 'dinner', 'both'].includes(review.kind)) {
+        done = review
+        return refresh('book')
+      }
       return refresh(
         ['room', 'dinner', 'both'].includes(review.kind) && role() !== 'service' ? 'bookings' : page,
       )

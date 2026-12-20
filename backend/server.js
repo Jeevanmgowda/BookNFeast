@@ -64,7 +64,7 @@ app.get(
     const rooms = await db.collection('rooms').find({}).toArray()
     const types = {}
     for (const r of rooms) {
-      const t = (types[r.type] ||= { type: r.type, from: r.pricePerNight, capacity: r.capacity, rooms: 0 })
+      const t = (types[r.type] ||= { type: r.type, from: r.pricePerNight, capacity: r.capacity, rooms: 0, amenities: r.amenities || '' })
       t.from = Math.min(t.from, r.pricePerNight)
       t.capacity = Math.max(t.capacity, r.capacity)
       t.rooms++
@@ -72,7 +72,7 @@ app.get(
     const menu = await db.collection('menuItems').find({ available: true }).toArray()
     return {
       rooms: Object.values(types).sort((a, b) => a.from - b.from),
-      menu: menu.map(({ name, category, price }) => ({ name, category, price })),
+      menu: menu.map(({ name, category, price, description, veg }) => ({ name, category, price, description: description || '', veg: typeof veg === 'boolean' ? veg : null })),
     }
   }),
 )
