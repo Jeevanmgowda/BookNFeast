@@ -8,6 +8,8 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
-        value: 20
-      - key: MONGODB_URI
+        value: 22
+      - key: DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
         sync: false

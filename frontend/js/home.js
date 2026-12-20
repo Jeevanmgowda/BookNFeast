@@ -1,16 +1,16 @@
 function renderHome(container) {
-  const rooms = DB.getAll('rooms');
-  const guests = DB.getAll('guests');
-  const bookings = DB.getAll('bookings');
-  const orders = DB.getAll('orders');
+  const rooms = records('rooms');
+  const guests = records('guests');
+  const bookings = records('bookings');
+  const orders = records('orders');
 
   const occupiedRooms = rooms.filter(r => r.status === 'occupied').length;
   const occupancyPct = rooms.length ? Math.round((occupiedRooms / rooms.length) * 100) : 0;
   const activeOrders = orders.filter(o => o.status === 'active').length;
-  const upcomingCheckins = bookings.filter(b => ['confirmed', 'checked-in'].includes(b.status)).length;
+  const upcomingCheckins = bookings.filter(b => b.roomId && b.status === 'confirmed' && b.checkIn >= state.today).length;
   const maintenanceRooms = rooms.filter(r => r.status === 'maintenance').length;
-  const staff = DB.getAll('staff');
-  const tables = DB.getAll('tables');
+  const staff = records('staff');
+  const tables = records('tables');
   const readyTables = tables.filter(t => t.status === 'available').length;
 
   container.innerHTML = `
@@ -25,10 +25,10 @@ function renderHome(container) {
         </div>
         <div class="home-eyebrow">Hotel and Restaurant Platform</div>
         <h2 class="home-headline">Run rooms, dining, and staff from a single command center.</h2>
-        <p class="home-subtext">Live bookings, menu updates, and staff rosters stay in sync with SQL-powered storage so your team always works with current data.</p>
+        <p class="home-subtext">Manage room bookings, dining reservations, and staff in one place. Ask Feast to check availability or prepare a booking for your review.</p>
         <div class="home-actions">
           <button class="btn btn-primary home-cta" data-page="dashboard">Open Dashboard</button>
-          <button class="btn btn-secondary home-cta" data-page="bookings">Create Booking</button>
+          <button class="btn btn-secondary home-cta" data-page="book">Create Booking</button>
         </div>
         <div class="home-trust">
           <div class="home-pill">${rooms.length} rooms tracked</div>
@@ -53,7 +53,7 @@ function renderHome(container) {
               <div class="home-metric-value">${activeOrders}</div>
             </div>
           </div>
-          <div class="home-live">Live data synced to SQL</div>
+          <div class="home-live">${mode === 'demo' ? 'Simulated data' : 'Connected to the database'}</div>
         </div>
         <div class="home-side-stack">
           <div class="home-mini-card">
@@ -90,7 +90,7 @@ function renderHome(container) {
       </div>
       <div>
         <span>Data mode</span>
-        <strong>${DB.isFallback() ? 'Local' : 'SQL'}</strong>
+        <strong>${mode === 'demo' ? 'Demo' : 'Live'}</strong>
       </div>
     </section>
 
@@ -98,17 +98,17 @@ function renderHome(container) {
       <article class="home-feature">
         <div class="home-feature-icon">🛏️</div>
         <h3>Room control</h3>
-        <p>Update availability, rates, and amenities in seconds with quick actions.</p>
+        <p>Check nightly availability, room rates, and maintenance status.</p>
       </article>
       <article class="home-feature">
         <div class="home-feature-icon">🍽️</div>
         <h3>Menu management</h3>
-        <p>Toggle availability and pricing while orders update in real time.</p>
+        <p>Manage dish availability and track orders through settlement.</p>
       </article>
       <article class="home-feature">
         <div class="home-feature-icon">👥</div>
         <h3>Team operations</h3>
-        <p>Track staff schedules, roles, and department headcount at a glance.</p>
+        <p>Review staff roles and departments at a glance.</p>
       </article>
     </section>
   `;

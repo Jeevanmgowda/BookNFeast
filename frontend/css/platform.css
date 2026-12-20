@@ -1,0 +1,223 @@
+/* Extensions to the original BookNFeast styles for approvals and reporting. */
+[hidden],
+dialog.modal:not([open]) {
+  display: none !important;
+}
+dialog.modal {
+  margin: auto;
+  color: var(--text-primary);
+}
+dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+}
+.modal-body {
+  overflow: auto;
+}
+.main-content,
+.page-content,
+.card,
+.grid > * {
+  min-width: 0;
+}
+.flex,
+.row,
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.line,
+.row {
+  justify-content: space-between;
+}
+.line {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+.line:last-child {
+  border: 0;
+}
+.stack,
+.grid,
+.split,
+.stats {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.grid,
+.stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(216px, 100%), 1fr));
+}
+.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.stack h2.card-title,
+.stack .card > p,
+.stack .card > .flex {
+  margin-bottom: 14px;
+}
+.stack label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.stack label input,
+.stack label select {
+  margin-top: 6px;
+}
+.stack button {
+  justify-content: center;
+}
+.stack small,
+.modal small,
+.muted {
+  color: var(--text-muted);
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.text-link,
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+details {
+  padding: 12px 0 0;
+}
+.demo-options .flex {
+  margin-top: 10px;
+}
+.big {
+  display: block;
+  font-size: 1.55rem;
+  font-weight: 800;
+  margin: 8px 0;
+}
+.scroll {
+  overflow: auto;
+}
+.busy {
+  background: rgba(14, 165, 163, 0.12);
+  color: var(--green);
+}
+.error:not(:empty) {
+  color: var(--red);
+  padding: 10px 0;
+  font-size: 0.85rem;
+}
+.error:empty {
+  display: none;
+}
+#notice:not(:empty) {
+  background: var(--bg-surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 15px;
+  border-left: 4px solid var(--green);
+}
+#matches .btn {
+  margin: 4px 2px;
+}
+.guest-banner {
+  background-image: url('/assets/aloo-paratha.jpg');
+}
+.chart {
+  display: flex;
+  gap: 6px;
+  align-items: end;
+  min-height: 194px;
+}
+.bar {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+}
+.bar i {
+  display: block;
+  border-radius: 5px 5px 0 0;
+  background: var(--accent);
+  margin: 6px auto;
+  width: 70%;
+  min-height: 3px;
+}
+.bar:hover i {
+  background: var(--accent-2);
+}
+@media (max-width: 1250px) {
+  .topbar-time {
+    display: none;
+  }
+  .topbar-search {
+    min-width: 0;
+  }
+}
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .sidebar.mobile-open {
+    box-shadow: var(--shadow);
+  }
+}
+@media (max-width: 760px) {
+  .topbar {
+    flex-direction: column;
+    position: static;
+  }
+  .topbar-right {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  #command-btn,
+  #topbar-action {
+    width: auto;
+  }
+  #data-mode .badge {
+    font-size: 0.67rem;
+  }
+  .page-content {
+    padding: 15px;
+  }
+  .bar small {
+    font-size: 10px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .stack,
+  .line {
+    overflow-wrap: anywhere;
+  }
+}
+#topbar-action {
+  display: inline-flex;
+}
+.records {
+  padding: 0;
+  overflow: hidden;
+}
+.records td {
+  white-space: nowrap;
+}
+#matches {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1370px) {
+  .topbar-search {
+    width: clamp(160px, 20vw, 310px);
+  }
+  .topbar-time {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .topbar-search {
+    width: 100%;
+  }
+}

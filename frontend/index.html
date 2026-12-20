@@ -10,7 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="css/platform.css" />
+  <script defer src="/js/chart.umd.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.js'"></script>
 </head>
 <body>
 
@@ -57,7 +58,7 @@
 
       <div class="nav-group">
         <span class="nav-group-label">Restaurant</span>
-        <a href="#" class="nav-link" data-page="menu" id="nav-menu">
+        <a href="#" class="nav-link" data-page="menuItems" id="nav-menu">
           <span class="nav-icon">🍽️</span>
           <span class="nav-text">Menu</span>
         </a>
@@ -107,11 +108,11 @@
       <div class="topbar-right">
         <div class="topbar-search">
           <span class="topbar-search-icon">⌕</span>
-          <input id="global-search" type="search" placeholder="Search rooms, guests, orders..." aria-label="Search records" />
+          <input id="global-search" type="search" placeholder="Search records..." aria-label="Search records" />
           <kbd>Ctrl K</kbd>
         </div>
         <button class="btn btn-secondary btn-sm" id="command-btn">Command Center</button>
-        <div class="topbar-time" id="topbar-time"></div>
+        <span id="data-mode"></span><div class="topbar-time" id="topbar-time"></div>
         <button class="btn btn-primary btn-sm" id="topbar-action">+ Add New</button>
       </div>
     </header>
@@ -123,29 +124,12 @@
 
   </main>
 
-  <!-- Global Modal -->
-  <div class="modal-overlay" id="modal-overlay">
-    <div class="modal" id="modal">
-      <div class="modal-header">
-        <h2 class="modal-title" id="modal-title">Modal</h2>
-        <button class="modal-close" id="modal-close" aria-label="Close">✕</button>
-      </div>
-      <div class="modal-body" id="modal-body"></div>
-      <div class="modal-footer" id="modal-footer"></div>
-    </div>
-  </div>
-
-  <!-- Toast Notifications -->
-  <div class="toast-container" id="toast-container"></div>
-
-  <!-- Scripts -->
-  <script src="js/db.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/home.js"></script>
-  <script src="js/dashboard.js"></script>
-  <script src="js/hotel.js"></script>
-  <script src="js/restaurant.js"></script>
-  <script src="js/staff.js"></script>
-  <script src="js/reports.js"></script>
+  <dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>
+  <div id="notice" class="toast-container" role="status"></div>
+  <script src="/js/cards.js"></script>
+  <script src="/js/home.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <script defer src="/js/practice.bundle.js"></script>
+  <script defer src="/js/platform.js"></script>
 </body>
 </html>
