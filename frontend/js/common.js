@@ -40,7 +40,7 @@ const roomImage = (room) => {
     Deluxe: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80',
     Suite: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=1200&q=80',
     King: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80',
-    Presidential: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80',
+    Presidential: 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=1200&q=80',
   }
   // Match on the first word too, so "King Deluxe" gets the King photo.
   return roomMap[room.number] || map[room.type] || map[String(room.type).split(' ')[0]] || map.Standard
@@ -61,67 +61,36 @@ const menuImage = (item) => {
   Snacks: 'https://www.elmundoeats.com/wp-content/uploads/2024/02/Crispy-spring-rolls.jpg',
     Soups: 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1200&q=80',
   }
+  // One photo per dish, each checked by eye. Wikimedia Commons photos are free to reuse; 500px is a size it serves.
   const itemMap = {
     'Masala Dosa': 'https://images.pexels.com/photos/5560763/pexels-photo-5560763.jpeg',
-
     'Idli Sambar': 'https://images.pexels.com/photos/4331489/pexels-photo-4331489.jpeg',
-
-    Pongal:
-      'https://imgs.search.brave.com/mmrmsgDS_c-r8UEqsnQYofYKdHYrDYE7B3URtbswR3w/rs:fit:860:0:0:0/g:ce/aHR0cHM6Ly9zdGF0/aWMudG9paW1nLmNv/bS90aHVtYi8xMjY1/MTc0MDQuanBnP3Bo/b3RvaWQ9MTI2NTE3/NDA0JmltZ3NpemU9/MTMxMzgyMiZ3aWR0/aD02MDAmaGVpZ2h0/PTMzNSZyZXNpemVt/b2RlPTc1',
-
+    Pongal: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/21/Ven_pongal_with_sambar_and_chutney.jpg/500px-Ven_pongal_with_sambar_and_chutney.jpg',
     'Aloo Paratha': '/assets/aloo-paratha.jpg',
-
-    'Tomato Soup':
-      'https://www.indianhealthyrecipes.com/wp-content/uploads/2022/11/tomato-soup-recipe-500x375.jpg',
-
-    'Sweet Corn Soup':
-      'https://healthylivingjames.co.uk/wp-content/uploads/2025/03/Chicken-and-Sweetcorn-Soup-Square.jpg',
-
-    'Paneer Tikka':
-      'https://www.indianveggiedelight.com/wp-content/uploads/2021/08/air-fryer-paneer-tikka-featured.jpg',
-
+    'Tomato Soup': 'https://www.indianhealthyrecipes.com/wp-content/uploads/2022/11/tomato-soup-recipe-500x375.jpg',
+    'Sweet Corn Soup': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Veg_Sweet_Corn_Soup1.jpg/500px-Veg_Sweet_Corn_Soup1.jpg',
+    'Paneer Tikka': 'https://www.indianveggiedelight.com/wp-content/uploads/2021/08/air-fryer-paneer-tikka-featured.jpg',
     'Chicken 65': 'https://aromaticessence.co/wp-content/uploads/2017/06/IMG_0609.jpg',
-
-    'Veg Biryani':
-      'https://imgs.search.brave.com/clgaYaILxzuVxyJ_WU3M7nAshWD1_72cXa9PG1727JI/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly93d3cu/c2h1dHRlcnN0b2Nr/LmNvbS9pbWFnZS1w/aG90by92ZWctYmly/eWFuaS1wdWxhdi1m/cmllZC1yaWNlLTI2/MG53LTE5MzkzOTYw/NzUuanBn',
-
-    'Chicken Biryani':
-      'https://imgs.search.brave.com/LX2z-Hj5NorKOQS-dn6cZE-dTgIIKqVMQBjgqPeQurM/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly90My5m/dGNkbi5uZXQvanBn/LzIwLzA0LzIxLzcw/LzM2MF9GXzIwMDQy/MTcwNDRfd0xTQVls/T09Fa1BscjFSdmJ4/M1VxMjlZQ2dMa0tj/RWguanBn',
-
+    'Veg Biryani': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Veg_Biryani_with_Raita.jpg/500px-Veg_Biryani_with_Raita.jpg',
+    'Chicken Biryani': 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/500px-Hyderabadi_Chicken_Biryani.jpg',
+    'Paneer Butter Masala': 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/Paneer_Makhani_Veggie.jpeg/500px-Paneer_Makhani_Veggie.jpeg',
+    'Dal Tadka': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Dal_Tadka-Delhi.jpg/500px-Dal_Tadka-Delhi.jpg',
     'Butter Chicken': '/assets/butter-chicken.webp',
-
-    'Paneer Butter Masala':
-      'https://imgs.search.brave.com/6ti4l1i8_7-zOZNTTLSNqht1PvEtB5lmJFymg6YuS4g/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly93d3cu/aW5kaWFuaGVhbHRo/eXJlY2lwZXMuY29t/L3dwLWNvbnRlbnQv/dXBsb2Fkcy8yMDIz/LzA3L3BhbmVlci1i/dXR0ZXItbWFzYWxh/LXJlY2lwZS5qcGc',
-
-    'Dal Tadka':
-      'https://imgs.search.brave.com/St4BhI2MJUG60ONIatynMLM4vQaS6RZUzQM1aQVZP_M/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly9nbGVi/ZWtpdGNoZW4uY29t/L3dwLWNvbnRlbnQv/dXBsb2Fkcy8yMDE5/LzA1L2RhbHRhZGth/Y2xvc2V1cC5qcGc',
     'Fish Curry': '/assets/fish-curry.jpg',
-
-    'Gulab Jamun':
-      'https://imgs.search.brave.com/84zbZ9nMabdLcC0eA0zLejX0xwCVJ1bbV0HmyM8lclY/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly90YWxv/ZGZvb2RzLmNvbS9j/ZG4vc2hvcC9maWxl/cy9HdWxhYl9KYW11/bl9OZXdfQ3JlYXRp/dmVfSW1hZ2UucG5n/P3Y9MTc3NDUzMTE2/OA',
-
-    Brownie: 'https://i.pinimg.com/736x/22/d0/2c/22d02c3cbb0b2ba46f0089b6c94821fa.jpg',
-
-    Kulfi: 'https://www.sharmispassions.com/wp-content/uploads/2014/05/mango-kulfi7.jpg',
-
-    'Fresh Lime Soda': 'https://gunjanchopra.com/content/images/2022/08/FI-2.jpg',
-
-    'Masala Chai':
-      'https://instacuppastore.com/cdn/shop/articles/blog-authentic-chai-recipe-morning-routine-cover_5b49c9b2-eef8-4268-bab7-3c52fff3eb49.jpg?v=1775497167',
-
+    'Veg Pulao': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/Veg_Rice_Pulao_1.jpg/500px-Veg_Rice_Pulao_1.jpg',
+    Naan: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/Naan_Bread.JPG/500px-Naan_Bread.JPG',
+    Roti: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fe/2_Chapati_warm_and_ready_to_be_eaten.jpg/500px-2_Chapati_warm_and_ready_to_be_eaten.jpg',
+    Samosa: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Samosas%2C_snack_food_at_Wikipedia%27s_16th_Birthday_celebration_in_Chittagong_%2801%29.jpg/500px-Samosas%2C_snack_food_at_Wikipedia%27s_16th_Birthday_celebration_in_Chittagong_%2801%29.jpg',
+    'Spring Roll': 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Spring_Rolls_%283357696061%29.jpg/500px-Spring_Rolls_%283357696061%29.jpg',
+    'Gulab Jamun': 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Gulab-jamun-wallpaper-1.jpg/500px-Gulab-jamun-wallpaper-1.jpg',
+    'Ice Cream': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/Vanilla_Ice_Cream_Cone_at_Camp_Manitoulin.jpg/500px-Vanilla_Ice_Cream_Cone_at_Camp_Manitoulin.jpg',
+    Brownie: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Chocolatebrownie.JPG/500px-Chocolatebrownie.JPG',
+    Kulfi: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Matka_kulfi.jpg/500px-Matka_kulfi.jpg',
+    'Fresh Lime Soda': 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Limeade.jpg/500px-Limeade.jpg',
+    'Masala Chai': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/89/Chai_In_Sakora.jpg/500px-Chai_In_Sakora.jpg',
+    'Cold Coffee': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Iced_coffee_%28Eiskaffee%29.jpg/500px-Iced_coffee_%28Eiskaffee%29.jpg',
+    Lassi: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Salt_lassi.jpg/500px-Salt_lassi.jpg',
     'Mango Lassi': '/assets/mango-lassi.jpg',
-
-    'Cold Coffee':
-      'https://images.unsplash.com/photo-1481391032119-d89fee407e44?auto=format&fit=crop&w=1200&q=80',
-
-    Naan: 'https://imgs.search.brave.com/VnbYyhwQYfrS8KgmMGu5MChfbiq-kMTUI-ctNgtxqD0/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly90My5m/dGNkbi5uZXQvanBn/LzE1LzU1LzkwLzkw/LzM2MF9GXzE1NTU5/MDkwOTVfTGhXZFR1/Y09KM0RpN1hObDdL/VmxoQjg0T2M0U3lu/OHAuanBn',
-
-    'Butter Roti': 'https://orders.popskitchen.in/storage/2024/09/image-62.png',
-
-  
-    'Spring Roll': 'https://www.elmundoeats.com/wp-content/uploads/2024/02/Crispy-spring-rolls.jpg',
-
-    Roti: 'https://imgs.search.brave.com/8fRtR5s-oXmCNA3kbrBN9_J8LNo3KXZO3zpk-fZKCzU/rs:fit:500:0:1:0/g:ce/aHR0cHM6Ly93d3cu/c2ltcGx5cmVjaXBl/cy5jb20vdGhtYi9X/ajc0MEh0dTN6ODdq/a29Lcy03RE1qSlln/c1U9LzE1MDB4MC9m/aWx0ZXJzOm5vX3Vw/c2NhbGUoKTptYXhf/Ynl0ZXMoMTUwMDAw/KTpzdHJpcF9pY2Mo/KTpmb3JtYXQod2Vi/cCkvU2ltcGx5LVJl/Y2lwZXMtUm90aS1N/RVRIT0QtMjAtYTU3/MmM1Y2NiMTY0NGFj/NGI3ZmJjNzgzM2Ix/MzlmNzEuanBn',
   }
   if (itemMap[item.name]) {
     const fallback = categoryMap[item.category] || categoryMap.Starters
