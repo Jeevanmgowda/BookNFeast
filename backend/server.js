@@ -7,6 +7,7 @@ const { getDb, initialize } = require('./db')
 const { preview, confirm, options, check, clean } = require('./actions')
 const { answer } = require('./insights')
 const app = express()
+app.disable('x-powered-by')
 // Same policy as vercel.json. Inline styles stay allowed for chart and card sizing.
 const csp =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
@@ -24,6 +25,7 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
   })
   next()
 })
@@ -64,7 +66,7 @@ app.get(
     const rooms = await db.collection('rooms').find({}).toArray()
     const types = {}
     for (const r of rooms) {
-      const t = (types[r.type] ||= { type: r.type, from: r.pricePerNight, capacity: r.capacity, rooms: 0 })
+      const t = (types[r.type] ||= { type: r.type, from: r.pricePerNight, capacity: r.capacity, rooms: 0, amenities: r.amenities || '' })
       t.from = Math.min(t.from, r.pricePerNight)
       t.capacity = Math.max(t.capacity, r.capacity)
       t.rooms++
@@ -72,7 +74,7 @@ app.get(
     const menu = await db.collection('menuItems').find({ available: true }).toArray()
     return {
       rooms: Object.values(types).sort((a, b) => a.from - b.from),
-      menu: menu.map(({ name, category, price }) => ({ name, category, price })),
+      menu: menu.map(({ name, category, price, description, veg }) => ({ name, category, price, description: description || '', veg: typeof veg === 'boolean' ? veg : null })),
     }
   }),
 )
@@ -132,6 +134,23 @@ const cookie = (req) =>
     .find((x) => x.startsWith('bnf='))
     ?.slice(4) || ''
 const { identity, state, catalog, availability, edit, remove, history } = require('./operations')
+// Vercel sets x-vercel-forwarded-for itself; elsewhere a client could fake that header, so use the socket.
+const address = (req) => String((process.env.VERCEL && req.headers['x-vercel-forwarded-for']) || req.socket.remoteAddress || '').split(',')[0].trim()
+// Counters in 15-minute windows, stored in loginAttempts under a key such as "name|address".
+const WINDOW_MS = 900000
+async function tooMany(db, key, max) {
+  const r = await db.collection('loginAttempts').findOne({ username: key })
+  return !!r && r.start > Date.now() - WINDOW_MS && r.count >= max
+}
+async function bump(db, key) {
+  const c = db.collection('loginAttempts')
+  const r = await c.findOne({ username: key })
+  const fresh = !(r?.start > Date.now() - WINDOW_MS)
+  const next = { count: fresh ? 1 : r.count + 1, start: fresh ? Date.now() : r.start }
+  if (r) await c.updateOne({ username: key }, { $set: next })
+  // A parallel request may have created the row first; losing one count is fine.
+  else await c.insertOne({ username: key, ...next }).catch((e) => { if (e.code !== 11000) throw e })
+}
 api.post(
   '/login',
   route(async (req, res) => {
@@ -139,21 +158,25 @@ api.post(
       { username, password, register, portal } = req.body
     check(await db.collection('rooms').indexExists('number_1'), 'Run database setup first', 503)
     let u
-    if (register) u = await userRecord(db, username, password, 'guest')
-    else {
+    const ip = address(req)
+    if (register) {
+      // Caps scripted sign-ups from one address: 10 per 15 minutes.
+      check(!(await tooMany(db, 'signup:' + ip, 10)), 'Too many new accounts from this network. Try again in 15 minutes.', 429)
+      await bump(db, 'signup:' + ip)
+      u = await userRecord(db, username, password, 'guest')
+    } else {
       const name = clean(username).toLowerCase()
-      const attempts = db.collection('loginAttempts')
-      const tries = await attempts.findOne({ username: name })
-      check(!(tries?.until > Date.now()), 'Too many failed sign-ins. Try again in 15 minutes.', 429)
+      // Failures count per username and address, so a stranger cannot lock an account for everyone,
+      // and per address, so one network cannot try passwords across many accounts.
+      const userKey = name + '|' + ip,
+        ipKey = 'ip:' + ip
+      check(!(await tooMany(db, userKey, 5)) && !(await tooMany(db, ipKey, 30)), 'Too many failed sign-ins. Try again in 15 minutes.', 429)
       u = await db.collection('users').findOne({ username: name })
       const ok = u && u.active !== false && typeof password === 'string' && (await bcrypt.compare(password, u.hash))
       if (!ok) {
-        // shortcut: counted per username only, add a per-IP limit if spraying across accounts appears.
-        const count = (tries && !tries.until ? tries.count : 0) + 1
-        const next = { count, until: count >= 5 ? Date.now() + 900000 : null }
-        if (tries) await attempts.updateOne({ username: name }, { $set: next })
-        else await attempts.insertOne({ username: name, ...next })
-      } else if (tries) await attempts.deleteOne({ username: name })
+        await bump(db, userKey)
+        await bump(db, ipKey)
+      } else await db.collection('loginAttempts').deleteMany({ username: userKey })
       check(ok, 'Check username and password', 401)
       // The choice never grants a role: it only has to match the account's own.
       if (portals[portal] && !portals[portal].includes(u.role))

@@ -125,9 +125,22 @@ function buildSeedRecords() {
     { name: 'Brownie', category: 'Dessert', price: 100, available: true, description: 'Chocolate walnut brownie' },
     { name: 'Kulfi', category: 'Dessert', price: 100, available: true, description: 'Traditional frozen malai dessert' },
     { name: 'Lassi', category: 'Beverages', price: 90, available: true, description: 'Sweet / Salted' },
-    { name: 'Mango Lassi', category: 'Beverages', price: 120, available: true, description: 'Thick mango yogurt cooler' }
+    { name: 'Mango Lassi', category: 'Beverages', price: 120, available: true, description: 'Thick mango yogurt cooler' },
+    { name: 'Medu Vada', category: 'Breakfast', price: 90, available: true, description: 'Crispy lentil doughnuts with sambar and chutney' },
+    { name: 'Upma', category: 'Breakfast', price: 80, available: true, description: 'Semolina with vegetables and curry leaves' },
+    { name: 'Tandoori Chicken', category: 'Starters', price: 340, available: true, description: 'Half chicken in yogurt and spices, from the tandoor' },
+    { name: 'Chole Bhature', category: 'Main Course', price: 200, available: true, description: 'Spiced chickpeas with two fried breads' },
+    { name: 'Mutton Rogan Josh', category: 'Main Course', price: 380, available: true, description: 'Kashmiri slow-cooked mutton curry' },
+    { name: 'Pav Bhaji', category: 'Snacks', price: 150, available: true, description: 'Buttery vegetable mash with toasted buns' },
+    { name: 'Pani Puri', category: 'Snacks', price: 80, available: true, description: '6 crisp puris with tangy mint water' },
+    { name: 'Rasmalai', category: 'Dessert', price: 120, available: true, description: '2 cottage cheese dumplings in saffron milk' },
+    { name: 'Jalebi', category: 'Dessert', price: 80, available: true, description: 'Crisp syrup-soaked spirals' },
+    { name: 'Gajar Halwa', category: 'Dessert', price: 110, available: true, description: 'Slow-cooked carrot pudding with cashews' },
+    { name: 'Kheer', category: 'Dessert', price: 100, available: true, description: 'Rice pudding with cardamom and nuts' },
+    { name: 'Mint Lassi', category: 'Beverages', price: 100, available: true, description: 'Yogurt cooler with fresh mint' }
   ];
-  const menuItems = menuData.map(m => add('menuItems', m));
+  // Sample menu: chicken and fish dishes are the non-vegetarian ones.
+  const menuItems = menuData.map(m => add('menuItems', { ...m, veg: !/Chicken|Fish|Mutton/.test(m.name) }));
   const menuByName = Object.fromEntries(menuItems.map(item => [item.name, item]));
 
   const tables = [];

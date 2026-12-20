@@ -2,7 +2,35 @@
 // Guest site at /: public rooms and menu, sign up, book, and see your own reservations.
 let pub = { rooms: [], menu: [] },
   pending = 'home',
-  dish = 'All'
+  dish = 'All',
+  dishQuery = '',
+  vegOnly = false,
+  slide = 0,
+  slideTimer
+// Three hero slides; each CTA opens the matching booking mode.
+const slides = [
+  ['Welcome to BookNFeast', 'Book your stay, feast your way', 'Comfortable rooms and a dinner table, reserved together in one booking.', 'Book your stay', 'both', '/assets/butter-chicken.webp'],
+  ['Dining', 'Every flavour tells a story', 'North and South Indian classics, fresh from our kitchen every evening.', 'Reserve a table', 'dinner', '/assets/fish-curry.jpg'],
+  ['Stay', 'Your perfect escape awaits', 'Quiet rooms from Standard to Presidential, with check-in handled at the desk.', 'Find a room', 'room', 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1600&q=75'],
+]
+const reducedMotion = () => document.documentElement.dataset.motion === 'reduced' || (document.documentElement.dataset.motion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+function showSlide(n) {
+  const hero = $('.landing-hero')
+  if (!hero) return clearInterval(slideTimer)
+  slide = (n + slides.length) % slides.length
+  hero.querySelectorAll('.hero-slide').forEach((s, i) => {
+    s.classList.toggle('active', i === slide)
+    s.setAttribute('aria-hidden', String(i !== slide))
+    s.querySelectorAll('a,button').forEach((b) => (b.tabIndex = i === slide ? 0 : -1))
+  })
+  hero.querySelectorAll('.hero-dots button').forEach((d, i) => d.setAttribute('aria-current', String(i === slide)))
+}
+function autoplay(on) {
+  clearInterval(slideTimer)
+  slideTimer = on && !reducedMotion() ? setInterval(() => showSlide(slide + 1), 7000) : null
+  const pause = $('#hero-pause')
+  if (pause) Object.assign(pause, { textContent: slideTimer ? 'Pause' : 'Play' }).setAttribute('aria-label', slideTimer ? 'Pause slideshow' : 'Play slideshow')
+}
 // Sample venue details for the college project demo. Replace with real ones before any real use.
 const venue = {
   address: '12 Lakeview Road, Indiranagar, Bengaluru 560038',
@@ -33,6 +61,8 @@ function shell() {
   $('#account').dataset.act = state ? 'logout' : 'signin'
   $('#who').textContent = state ? state.user.username : ''
   $('#settings-link').hidden = !state
+  $('.site-header').classList.remove('open')
+  $('#nav-toggle').setAttribute('aria-expanded', 'false')
   document.querySelectorAll('.site-nav [data-value]').forEach((a) => a.classList.toggle('active', a.dataset.value === page))
 }
 function login() {
@@ -70,18 +100,26 @@ function draw() {
   shell()
   app.innerHTML = `<div class="stack"><div class="error" role="alert"></div>${{ home, book, bookings, settings }[page]()}</div>`
   window.scrollTo(0, 0)
+  if (page === 'home') showSlide(slide), autoplay(true)
+  else autoplay(false)
 }
 function home() {
   const upcoming = state ? state.bookings.filter((b) => ['confirmed', 'checked-in'].includes(b.status)) : []
   const today = new Date().toISOString().slice(0, 10)
   return (
-    `<section class="landing-hero"><div class="landing-hero-text"><p class="hero-eyebrow">Hotel and restaurant · Bengaluru</p>
-    <h1>Book your stay, feast your way</h1><p>Reserve a room, a dinner table, or both in one booking.</p></div>
+    `<section class="landing-hero" aria-roledescription="carousel" aria-label="Highlights">${slides
+      .map(
+        ([eyebrow, title, text, cta, kind, img], i) =>
+          `<div class="hero-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}"><img src="${img}" alt="" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} referrerpolicy="no-referrer"><div class="landing-hero-text"><p class="hero-eyebrow">${eyebrow}</p>${i ? '<h2>' : '<h1>'}${title}${i ? '</h2>' : '</h1>'}<p>${text}</p><div class="flex">${btn(cta, 'hero-book', 'primary', kind)}${i ? '' : '<button type="button" class="hero-link" data-act="jump" data-value="dining">Explore our menu →</button>'}</div></div></div>`,
+      )
+      .join('')}
+    <div class="hero-controls"><button type="button" class="hero-arrow" data-act="slide" data-value="-1" aria-label="Previous slide">‹</button><div class="hero-dots">${slides.map((_, i) => `<button type="button" data-act="slide-to" data-value="${i}" aria-label="Show slide ${i + 1}"></button>`).join('')}</div><button type="button" class="hero-arrow" data-act="slide" data-value="1" aria-label="Next slide">›</button><button type="button" class="hero-pause" id="hero-pause" data-act="slide-pause">Pause</button></div>
+</section>
     <form id="quick" class="quick-book" aria-label="Quick booking">
       ${select('Reservation', 'kind', [['both', 'Room + dinner'], ['room', 'Room only'], ['dinner', 'Dinner only']], filters.kind || 'both')}
       ${field('Date', 'checkIn', filters.checkIn || today, 'date', `min="${today}"`)}
       ${field('Guests', 'party', filters.party || 2, 'number', 'min="1" max="100"')}
-      <button class="btn btn-primary">Check availability</button></form></section>` +
+      <button class="btn btn-primary">Check availability</button></form>` +
     (state ? card('Your upcoming reservations', list(upcoming, stay)) : '') +
     `<section class="landing-facts" aria-label="At a glance">${[
       [pub.rooms.reduce((n, r) => n + r.rooms, 0), 'rooms'],
@@ -90,37 +128,49 @@ function home() {
     ]
       .map(([n, t]) => `<div><strong>${esc(n)}</strong><span>${esc(t)}</span></div>`)
       .join('')}</section>` +
-    section('Stay', 'Rooms', rooms()) +
-    section('Dine', 'Our menu', menu()) +
+    section('Stay', 'Rooms', rooms(), 'rooms') +
+    section('Dine', 'Our menu', menu(), 'dining') +
     `<section class="landing-chef"><img src="/assets/butter-chicken.webp" alt="Butter chicken from our kitchen" loading="lazy"><div><p class="hero-eyebrow">The kitchen</p><h2>${esc(venue.chef.name)}</h2><p>${esc(venue.chef.note)}</p></div></section>` +
     section('Gallery', 'From our kitchen', `<div class="landing-gallery">${venue.gallery.map(([src, alt]) => `<figure><img src="${src}" alt="${esc(alt)}" loading="lazy"><figcaption>${esc(alt)}</figcaption></figure>`).join('')}</div>`) +
     section('Guests say', 'Reviews', `<div class="landing-reviews">${venue.reviews.map(([who, text]) => `<blockquote><p>“${esc(text)}”</p><cite>${esc(who)}</cite></blockquote>`).join('')}</div>`) +
     section('Visit', 'Find us', `<div class="landing-visit"><div class="map-card" aria-hidden="true"><span class="map-pin"></span></div><div><p><strong>${esc(venue.address)}</strong></p><p>${esc(venue.phone)}</p><p>${esc(venue.hours)}</p><a class="btn btn-secondary btn-sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue.address)}">Open in Maps</a></div></div>`) +
-    section('Questions', 'FAQ', venue.faq.map(([q, a]) => `<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join(''))
+    section('Questions', 'FAQ', venue.faq.map(([q, a]) => `<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join(''), 'faq')
   )
 }
-const section = (eyebrow, title, body) => `<section class="landing-section"><p class="hero-eyebrow">${eyebrow}</p><h2>${title}</h2>${body}</section>`
+const section = (eyebrow, title, body, id = '') => `<section class="landing-section"${id ? ` id="${id}"` : ''}><p class="hero-eyebrow">${eyebrow}</p><h2>${title}</h2>${body}</section>`
+const vegMark = (m) => (m.veg == null ? '' : `<span class="veg-mark ${m.veg ? 'veg' : 'non-veg'}" title="${m.veg ? 'Vegetarian' : 'Non-vegetarian'}"><span class="sr-only">${m.veg ? 'Vegetarian' : 'Non-vegetarian'}</span></span>`)
 function rooms() {
   if (!pub.rooms.length) return '<p class="muted">Rooms will be listed here soon.</p>'
   return `<div class="landing-rooms">${pub.rooms
     .map(
       (r) => `<article class="landing-room"><img src="${roomImage(r)}" alt="${esc(r.type)} room" loading="lazy" referrerpolicy="no-referrer"><h3>${esc(r.type)}</h3><p class="price">${money(r.from)} <small>per night</small></p>
-      <p class="muted">Up to ${r.capacity} guests · ${r.rooms} room${r.rooms === 1 ? '' : 's'}</p>${btn('Book ' + esc(r.type), 'quick-room', 'secondary btn-sm', r.type)}</article>`,
+      <p class="muted">Up to ${r.capacity} guests · ${r.rooms} room${r.rooms === 1 ? '' : 's'}</p><div class="flex">${btn('Book ' + esc(r.type), 'quick-room', 'secondary btn-sm', r.type)}${btn('Details', 'room-info', 'mini', r.type)}</div></article>`,
     )
     .join('')}</div>`
 }
 function menu() {
   const categories = ['All', ...new Set(pub.menu.map((m) => m.category))]
   if (categories.length === 1) return '<p class="muted">The menu will be listed here soon.</p>'
-  const shown = pub.menu.filter((m) => dish === 'All' || m.category === dish)
-  return `<div class="chips" role="group" aria-label="Menu categories">${categories
+  return `<div class="menu-tools"><label class="menu-search"><span class="sr-only">Search the menu</span><input id="dish-search" type="search" placeholder="Search dishes" value="${esc(dishQuery)}" autocomplete="off"></label>${pub.menu.some((m) => m.veg === true) ? `<button type="button" class="chip" data-act="veg-only" aria-pressed="${vegOnly}">${vegMark({ veg: true })}Veg only</button>` : ''}<div class="chips" role="group" aria-label="Menu categories">${categories
     .map((c) => `<button type="button" class="chip" data-act="dish" data-value="${esc(c)}" aria-pressed="${c === dish}">${esc(c)}</button>`)
-    .join('')}</div><div class="landing-menu" id="menu-grid">${shown
+    .join('')}</div></div><div class="landing-menu" id="menu-grid">${dishes()}</div>`
+}
+function dishes() {
+  const q = dishQuery.trim().toLowerCase()
+  const shown = pub.menu.filter((m) => (dish === 'All' || m.category === dish) && (!vegOnly || m.veg === true) && (!q || (m.name + ' ' + m.description).toLowerCase().includes(q)))
+  if (!shown.length) return '<p class="muted">No dishes match. Try another word or category.</p>'
+  return shown
     .map((m) => {
       const { primary, fallback } = menuImage(m)
-      return `<article class="landing-dish"><span class="dish-photo" style="background-image:url('${primary}'), url('${fallback}')"></span><div><h3>${esc(m.name)}</h3><small class="muted">${esc(m.category)}</small></div><strong>${money(m.price)}</strong></article>`
+      return `<button type="button" class="landing-dish" data-act="dish-info" data-value="${esc(m.name)}"><span class="dish-photo" style="background-image:url('${primary}'), url('${fallback}')"></span><div><h3>${vegMark(m)}${esc(m.name)}</h3><small class="muted">${esc(m.category)}</small></div><strong>${money(m.price)}</strong></button>`
     })
-    .join('')}</div>`
+    .join('')
+}
+function jump(id) {
+  if (page !== 'home') render('home')
+  $('.site-header').classList.remove('open')
+  $('#nav-toggle')?.setAttribute('aria-expanded', 'false')
+  document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' })
 }
 function siteSubmit(id, f) {
   if (id !== 'quick') return
@@ -130,9 +180,44 @@ function siteSubmit(id, f) {
 function siteAction(k, v) {
   if (k === 'dish') {
     dish = v
-    const grid = $('#menu-grid').closest('.landing-section')
-    grid.innerHTML = '<p class="hero-eyebrow">Dine</p><h2>Our menu</h2>' + menu()
-    return grid.querySelector(`[data-value="${CSS.escape(v)}"]`).focus()
+    $('#dining .chips').querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.value === v)))
+    $('#menu-grid').innerHTML = dishes()
+    return
+  }
+  if (k === 'jump') return jump(v)
+  if (k === 'veg-only' || (k === 'chat-go' && v === 'veg')) {
+    vegOnly = k === 'veg-only' ? !vegOnly : true
+    if (k === 'chat-go') jump('dining')
+    $('[data-act=veg-only]')?.setAttribute('aria-pressed', String(vegOnly))
+    $('#menu-grid').innerHTML = dishes()
+    return
+  }
+  if (k === 'chat-go') return jump(v)
+  if (k === 'menu-toggle') {
+    const open = $('.site-header').classList.toggle('open')
+    return $('#nav-toggle').setAttribute('aria-expanded', String(open))
+  }
+  if (k === 'slide') return showSlide(slide + Number(v)), autoplay(false)
+  if (k === 'slide-to') return showSlide(Number(v)), autoplay(false)
+  if (k === 'slide-pause') return autoplay(!slideTimer)
+  if (k === 'hero-book') {
+    filters = { ...filters, kind: v }
+    return render('book')
+  }
+  if (k === 'room-info') {
+    const r = pub.rooms.find((x) => x.type === v)
+    return dialog(
+      r.type + ' room',
+      `<img class="detail-photo" src="${roomImage(r)}" alt="${esc(r.type)} room" referrerpolicy="no-referrer">${line('From', money(r.from) + ' per night')}${line('Guests', 'Up to ' + r.capacity)}${line('Rooms of this type', String(r.rooms))}${r.amenities ? line('Amenities', esc(r.amenities)) : ''}<small>Prices and availability are checked live when you search.</small><div class="flex">${btn('Check availability', 'quick-room', 'primary', r.type)}${btn('Close', 'close')}</div>`,
+    )
+  }
+  if (k === 'dish-info') {
+    const m = pub.menu.find((x) => x.name === v)
+    const { primary, fallback } = menuImage(m)
+    return dialog(
+      m.name,
+      `<span class="detail-photo dish-photo" style="background-image:url('${primary}'), url('${fallback}')" role="img" aria-label="${esc(m.name)}"></span>${m.description ? `<p>${esc(m.description)}</p>` : ''}${line('Category', esc(m.category))}${line('Price', money(m.price))}${m.veg == null ? '' : line('Diet', vegMark(m) + (m.veg ? 'Vegetarian' : 'Non-vegetarian'))}<div class="flex">${btn('Reserve a table', 'hero-book', 'primary', 'dinner')}${btn('Close', 'close')}</div>`,
+    )
   }
   if (k === 'quick-room') {
     filters = { ...filters, kind: 'room', checkOut: add(filters.checkIn || new Date().toISOString().slice(0, 10), 1) }
@@ -140,6 +225,19 @@ function siteAction(k, v) {
   }
   if (k === 'ask-feast') return state ? chat() : login()
 }
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'dish-search') return
+  dishQuery = e.target.value
+  $('#menu-grid').innerHTML = dishes()
+})
+document.addEventListener('keydown', (e) => {
+  if (!e.target.closest?.('.landing-hero') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+  showSlide(slide + (e.key === 'ArrowLeft' ? -1 : 1))
+  autoplay(false)
+})
+// Closing the review without confirming returns the progress bar to Select.
+modal.addEventListener('close', () => page === 'book' && $('#reservation') && setStep(2))
+addEventListener('scroll', () => $('.site-header').classList.toggle('scrolled', scrollY > 8), { passive: true })
 api('public')
   .then((p) => (pub = p))
   .catch(() => notice('Could not load rooms and menu. Try reloading.'))

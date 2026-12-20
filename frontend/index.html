@@ -3,8 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BookNFeast — Book your stay, feast your way</title>
-  <meta name="description" content="Book hotel rooms and dinner tables at BookNFeast." />
+  <title>BookNFeast | Book Your Stay, Feast Your Way</title>
+  <meta name="description" content="Book a hotel room and a dinner table together at BookNFeast. See room types, prices and the full menu, then reserve in a few steps." />
+  <link rel="canonical" href="https://booknfeast.vercel.app/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="BookNFeast" />
+  <meta property="og:title" content="BookNFeast | Book Your Stay, Feast Your Way" />
+  <meta property="og:description" content="Book a hotel room and a dinner table together, in one booking." />
+  <meta property="og:url" content="https://booknfeast.vercel.app/" />
+  <meta property="og:image" content="https://booknfeast.vercel.app/assets/butter-chicken.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#b94a2c" />
+  <!-- Structured data: only facts the site states; no address, rating or phone. -->
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":["Hotel","Restaurant"],"name":"BookNFeast","url":"https://booknfeast.vercel.app/","description":"Hotel rooms and dinner tables, reserved together in one booking.","image":"https://booknfeast.vercel.app/assets/butter-chicken.webp"}</script>
   <link rel="icon" href="/assets/booknfeast-logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -19,19 +30,24 @@
   <script defer src="/js/theme-widget.js"></script>
 </head>
 <body class="guest-site">
+  <a class="skip-link" href="#page-content">Skip to content</a>
   <header class="site-header">
     <a class="site-brand" href="/" aria-label="BookNFeast home">
       <img class="brand-logo" src="/assets/booknfeast-logo.svg" alt="" />
       <span class="brand-name">BookNFeast</span>
     </a>
-    <nav class="site-nav" aria-label="Main">
+    <button type="button" class="nav-toggle" id="nav-toggle" data-act="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span></span></button>
+    <nav class="site-nav" id="site-nav" aria-label="Main">
       <button type="button" class="text-link" data-act="nav" data-value="home">Home</button>
+      <button type="button" class="text-link" data-act="jump" data-value="rooms">Rooms</button>
+      <button type="button" class="text-link" data-act="jump" data-value="dining">Dining</button>
+      <button type="button" class="text-link" data-act="jump" data-value="faq">FAQ</button>
       <button type="button" class="text-link" data-act="nav" data-value="book">Book</button>
       <button type="button" class="text-link" data-act="nav" data-value="bookings">My reservations</button>
+      <button type="button" class="text-link" id="settings-link" data-act="nav" data-value="settings" hidden>Settings</button>
     </nav>
     <div class="flex">
       <span id="who" class="muted"></span>
-      <button type="button" class="text-link" id="settings-link" data-act="nav" data-value="settings" hidden>Settings</button>
       <button type="button" data-mode-toggle aria-label="Switch to dark mode"></button>
       <button class="btn btn-primary btn-sm" id="account" data-act="signin">Sign In</button>
     </div>
@@ -40,7 +56,7 @@
     <div class="page-content" id="page-content"></div>
   </main>
   <button type="button" class="ask-feast" data-act="ask-feast">✨ Ask Feast</button>
-  <footer class="site-footer"><small>© BookNFeast · College project: address, chef and reviews are sample content · <a class="text-link" href="/admin/">Staff sign-in</a></small></footer>
+  <footer class="site-footer"><small>© BookNFeast · <a class="text-link" href="/admin/">Staff sign-in</a></small></footer>
   <dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>
   <div id="notice" class="toast-container" role="status"></div>
   <script src="/js/common.js"></script>

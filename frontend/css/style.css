@@ -846,6 +846,8 @@ tbody tr:hover td {
   flex-direction: column;
   gap: 10px;
   z-index: 500;
+  /* Status text only: clicks go through to the Ask Feast button underneath. */
+  pointer-events: none;
 }
 
 .toast {
@@ -961,6 +963,7 @@ tbody tr:hover td {
 
 .room-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 10px;
 }
@@ -1051,6 +1054,7 @@ tbody tr:hover td {
 
 .menu-card-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 12px;
 }

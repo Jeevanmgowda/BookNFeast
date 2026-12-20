@@ -83,6 +83,77 @@
   .room-board {
     grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
   }
+  /* Guest header: brand, account and a menu button; links open as a drawer below. */
+  .nav-toggle {
+    display: grid;
+    place-items: center;
+    order: 2;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+    cursor: pointer;
+  }
+  .nav-toggle span,
+  .nav-toggle span::before,
+  .nav-toggle span::after {
+    display: block;
+    width: 18px;
+    height: 2px;
+    background: var(--text-primary);
+    transition: transform 200ms ease;
+  }
+  .nav-toggle span {
+    position: relative;
+  }
+  .nav-toggle span::before,
+  .nav-toggle span::after {
+    content: '';
+    position: absolute;
+    left: 0;
+  }
+  .nav-toggle span::before {
+    top: -6px;
+  }
+  .nav-toggle span::after {
+    top: 6px;
+  }
+  .site-header > .flex {
+    order: 1;
+    margin-left: auto;
+  }
+  .site-header:not(.open) .site-nav {
+    display: none;
+  }
+  .site-header .site-nav {
+    flex-direction: column;
+    overflow: visible;
+  }
+  .site-header .site-nav .text-link {
+    justify-content: flex-start;
+    width: 100%;
+    border-radius: var(--radius);
+  }
+  .site-nav .text-link::after {
+    display: none;
+  }
+  .steps li {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .hero-slide {
+    padding: 24px 20px 96px;
+  }
+  .hero-controls {
+    left: 16px;
+    right: 16px;
+    bottom: 60px;
+    justify-content: space-between;
+  }
   /* Guest header: brand and account on top, the page links as a full row of tabs. */
   .site-header {
     gap: 10px;

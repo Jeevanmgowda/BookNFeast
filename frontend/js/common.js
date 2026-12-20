@@ -39,11 +39,11 @@ const roomImage = (room) => {
       'https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1200&q=80',
     Deluxe: 'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80',
     Suite: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=1200&q=80',
-    King: 'https://images.unsplash.com/photo-1505693314127-0d443867891c?auto=format&fit=crop&w=1200&q=80',
-  Presidential:
-      'https://images.unsplash.com/photo-1505693314127-0d443867891c?auto=format&fit=crop&w=1200&q=80',
+    King: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80',
+    Presidential: 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=1200&q=80',
   }
-  return roomMap[room.number] || map[room.type] || map.Standard
+  // Match on the first word too, so "King Deluxe" gets the King photo.
+  return roomMap[room.number] || map[room.type] || map[String(room.type).split(' ')[0]] || map.Standard
 }
 const menuImage = (item) => {
   const categoryMap = {
@@ -110,6 +110,20 @@ const menuImage = (item) => {
       'https://instacuppastore.com/cdn/shop/articles/blog-authentic-chai-recipe-morning-routine-cover_5b49c9b2-eef8-4268-bab7-3c52fff3eb49.jpg?v=1775497167',
 
     'Mango Lassi': '/assets/mango-lassi.jpg',
+    // Wikimedia Commons photos (free licences); 500px is one of the thumbnail sizes Wikimedia serves.
+    'Lassi': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Salt_lassi.jpg/500px-Salt_lassi.jpg',
+    'Medu Vada': 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Medu_Vada.JPG/500px-Medu_Vada.JPG',
+    'Upma': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/A_photo_of_Upma.jpg/500px-A_photo_of_Upma.jpg',
+    'Tandoori Chicken': 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Chickentandoori.jpg/500px-Chickentandoori.jpg',
+    'Chole Bhature': 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Chole_Bhature_from_Nagpur.JPG/500px-Chole_Bhature_from_Nagpur.JPG',
+    'Mutton Rogan Josh': 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Rogan_Josh_Kashmiri.jpg/500px-Rogan_Josh_Kashmiri.jpg',
+    'Pav Bhaji': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Bambayya_Pav_bhaji.jpg/500px-Bambayya_Pav_bhaji.jpg',
+    'Pani Puri': 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Pani_Puri1.JPG/500px-Pani_Puri1.JPG',
+    'Rasmalai': 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Ras_Malai_2.JPG/500px-Ras_Malai_2.JPG',
+    'Jalebi': 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Basavanagudi_Kadalekai_Parishe_%282025%29_Bangalore_%2886%29.jpg/500px-Basavanagudi_Kadalekai_Parishe_%282025%29_Bangalore_%2886%29.jpg',
+    'Gajar Halwa': 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Cuisine_%28268%29_44.jpg/500px-Cuisine_%28268%29_44.jpg',
+    'Kheer': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Kheer.jpg/500px-Kheer.jpg',
+    'Mint Lassi': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Mint_lassi.jpg/500px-Mint_lassi.jpg',
 
     'Cold Coffee':
       'https://images.unsplash.com/photo-1481391032119-d89fee407e44?auto=format&fit=crop&w=1200&q=80',
@@ -147,6 +161,7 @@ let state,
   back,
   choices = {},
   cart = [],
+  done,
   draftInput,
   filters = {}
 const role = () => state.user.role
@@ -241,7 +256,17 @@ function dialog(title, body) {
   modal.innerHTML = `<div class="modal-header"><h2 id="modal-title" class="modal-title">${esc(title)}</h2><div class="flex"><button aria-label="Close" class="modal-close" data-act="close">✕</button></div></div><div class="modal-body stack"><div class="error" role="alert"></div>${body}</div>`
   if (!modal.open) modal.showModal()
 }
+// IST clock time as HH:MM, to compare with seating times.
+const nowIST = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
 function records(key) {
+  if (key === 'tables') {
+    // A free table with a confirmed seating later today (or one that started under an hour ago) shows as reserved.
+    const hourAgo = new Date(Date.now() - 3600000).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
+    const next = {}
+    for (const r of state.reservations || [])
+      if (r.status === 'confirmed' && r.date === state.today && r.time >= (nowIST() < hourAgo ? '00:00' : hourAgo) && (!next[r.tableId] || r.time < next[r.tableId])) next[r.tableId] = r.time
+    return (state.tables || []).map((t) => (t.status === 'available' && next[t.id] ? { ...t, status: 'reserved', reservedAt: next[t.id] } : t))
+  }
   if (key !== 'rooms') return state[key] || []
   const occupied = new Set(state.bookings.filter((b) => b.status === 'checked-in').map((b) => b.roomId))
   return state.rooms.map((r) => (occupied.has(r.id) ? { ...r, status: 'occupied' } : r))
@@ -352,6 +377,18 @@ function chart(report) {
     `<small>Last seven full days · INR</small><div class="chart">${report.recent.map((x) => `<button type="button" class="bar" data-act="sales" data-value="${x.date}" aria-label="Sales for ${fmt(x.date)}" title="${money(x.total)}"><small>${x.total >= 1000 ? (x.total / 1000).toFixed(1) + 'k' : x.total}</small><i style="height:${Math.round((137 * x.total) / max)}px"></i><small>${fmt(x.date).slice(0, 3)}</small></button>`).join('')}</div>`,
   )
 }
+let tableFilter = 'all'
+const tableStates = [
+  ['available', 'Available'],
+  ['reserved', 'Reserved'],
+  ['occupied', 'Occupied'],
+  ['maintenance', 'Maintenance'],
+]
+function tableStatuses(rows) {
+  return `<div class="chips table-states" role="group" aria-label="Filter tables by status">${[['all', 'All'], ...tableStates]
+    .map(([k, label]) => `<button type="button" class="chip status-${k}" data-act="table-filter" data-value="${k}" aria-pressed="${tableFilter === k}">${label} <b>${k === 'all' ? rows.length : rows.filter((t) => t.status === k).length}</b></button>`)
+    .join('')}</div>`
+}
 function tableView() {
   return card(
     'Dining schedule',
@@ -374,7 +411,9 @@ function calendar() {
 }
 function catalog() {
   const names = { rooms: 'Room', tables: 'Table', menuItems: 'Item', guests: 'Guest', staff: 'Staff' }
-  const addButton = manager() || page === 'guests' ? btn('+ Add ' + names[page], 'add', 'primary') : ''
+  const addButton =
+    (manager() || page === 'guests' ? btn('+ Add ' + names[page], 'add', 'primary') : '') +
+    (manager() && page === 'menuItems' ? btn('Add sample dishes', 'starter') : '')
   const filter = `<div class="filter-bar">${lookup}${addButton}</div>`
   const groups = {
     rooms: ['room-grid', roomCard],
@@ -383,9 +422,12 @@ function catalog() {
   }
   if (groups[page]) {
     const [group, draw] = groups[page]
-    const rows = records(page)
+    let rows = records(page)
+    const statuses = page === 'tables' ? tableStatuses(rows) : ''
+    if (page === 'tables' && tableFilter !== 'all') rows = rows.filter((t) => t.status === tableFilter)
     return (
       filter +
+      statuses +
       `<div class="${group}">${list(rows, draw)}</div>` +
       (page === 'rooms' ? calendar() : page === 'tables' ? tableView() : '')
     )
@@ -461,7 +503,42 @@ function catalogForm() {
     }<button class="btn btn-primary">Save record</button></form>`,
   )
 }
+// Guest booking progress: Search, Select, Review, Confirmed.
+const steps = (n) =>
+  guest()
+    ? `<ol class="steps" aria-label="Booking progress">${['Search', 'Select', 'Review', 'Confirmed']
+        .map((s, i) => `<li class="${i + 1 < n ? 'done' : ''}" ${i + 1 === n ? 'aria-current="step"' : ''}><span>${i + 1}</span>${s}</li>`)
+        .join('')}</ol>`
+    : ''
+function setStep(n) {
+  const el = $('.steps')
+  if (el) el.outerHTML = steps(n)
+}
+const summaryOf = (d) =>
+  Object.entries(d)
+    .filter(([key, v]) => !['id', 'tableId', 'roomId', 'kind', 'items'].includes(key) && v != null)
+    .map(([key, v]) =>
+      line(
+        esc(key.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase())),
+        esc(['amount', 'total', 'subtotal', 'tax'].includes(key) ? money(v) : v),
+      ),
+    )
+    .join('')
+function confirmation(r) {
+  return (
+    steps(4) +
+    `<section class="card receipt booking-done"><div class="done-mark" aria-hidden="true">✓</div><h2 class="card-title">Reservation confirmed</h2>
+    <p>Booking reference <strong>${esc(r.id.slice(0, 8).toUpperCase())}</strong> · ${esc(r.kind === 'both' ? 'Room + dinner' : r.kind === 'room' ? 'Room' : 'Dinner')}</p>
+    <div>${summaryOf(r.data)}</div><small>Saved to your account. Changes and cancellations are in My reservations.</small>
+    <div class="flex">${btn('View my reservations', 'nav', 'primary', 'bookings')}${btn('Print confirmation', 'print-now')}</div></section>`
+  )
+}
 function book() {
+  if (done) {
+    const r = done
+    done = null
+    return confirmation(r)
+  }
   const f = filters,
     t = state.today
   const kinds =
@@ -474,6 +551,7 @@ function book() {
         ]
   const kind = f.kind || kinds[0][0]
   return (
+    steps(1) +
     card(
       'Find availability',
       `<form id="search" class="stack"><div class="grid">
@@ -484,6 +562,20 @@ function book() {
   <small>Dinner on arrival day · one-hour seatings · IST</small><button class="btn btn-primary">Check availability</button></form>`,
     ) + '<div id="results"></div>'
   )
+}
+// Free rooms as cards, like the staff Rooms page; one radio button per card.
+function roomPicker(rooms, nights) {
+  const picked = rooms.some((r) => r.id === filters.roomId) ? filters.roomId : rooms[0].id
+  return `<fieldset class="room-pick"><legend>Choose a room · ${nights} night${nights === 1 ? '' : 's'} · ${rooms.length} free</legend><div class="room-grid">${rooms
+    .map(
+      (r) => `<label class="room-card pick"><input type="radio" name="roomId" value="${esc(r.id)}" required ${r.id === picked ? 'checked' : ''}>
+      <div class="room-photo" style="background-image:url('${roomImage(r)}')"></div>
+      <div class="pick-head"><span class="room-number">${esc(r.number)}</span><span class="pick-check" aria-hidden="true">✓</span></div>
+      <div class="room-type">${esc(r.type)}${r.floor ? ' · Floor ' + esc(r.floor) : ''}${r.capacity ? ' · ' + r.capacity + ' guests' : ''}</div>
+      <div class="room-price">${money(r.pricePerNight * nights)} <small>total</small></div>
+      <small class="muted">${money(r.pricePerNight)} per night${r.amenities ? ' · ' + esc(r.amenities) : ''}</small></label>`,
+    )
+    .join('')}</div></fieldset>`
 }
 async function search(f) {
   filters = { ...filters, ...f }
@@ -507,25 +599,15 @@ async function search(f) {
       'Try another option',
       `<p>${room && !choices.rooms.length ? 'No matching rooms.' : 'No matching tables.'} Change the date or party size.</p>${f.kind === 'both' ? btn(choices.rooms.length ? 'Try room only' : 'Try dinner only', 'alternative', 'accent', choices.rooms.length ? 'room' : 'dinner') : ''}`,
     )
+    setStep(1)
     return
   }
+  setStep(2)
   result.innerHTML = card(
     'Choose your options',
     `<form id="reservation" class="stack">
   ${guest() ? '' : field('Guest name', 'guestName', filters.guestName || '', 'text', 'list="people"') + '<datalist id="people">' + (state.guests || []).map((g) => '<option value="' + esc(g.name) + '"></option>').join('') + '</datalist>'}
-  ${
-    room
-      ? select(
-          'Room · total stay',
-          'roomId',
-          choices.rooms.map((r) => [
-            r.id,
-            r.number + ' · ' + r.type + ' · ' + money(r.pricePerNight * choices.nights.length),
-          ]),
-          filters.roomId,
-        )
-      : ''
-  }
+  ${room ? roomPicker(choices.rooms, choices.nights.length) : ''}
   ${
     dining
       ? select(
@@ -599,6 +681,30 @@ function reports() {
       list(r.anomalies, (a) => line(fmt(a.date), money(a.value) + ' vs ' + money(a.baseline))) +
         '<small>Over 40% from the last four matching weekdays.</small>',
     ) +
+    '</div>' +
+    moreInsights(r.more)
+  )
+}
+// Last-30-day extras. "Not enough data yet" rather than a guess when history is thin.
+function moreInsights(m) {
+  if (!m) return ''
+  const thin = '<p class="muted">Not enough data yet.</p>'
+  const peak = m.cancellations ? Math.max(1, ...m.cancellations.map((w) => w.total)) : 1
+  return (
+    '<div class="split">' +
+    card('Popular dishes · 30 days', m.popular ? list(m.popular, (d) => line(esc(d.name), tag(d.qty + ' sold'))) : thin) +
+    card(
+      'Cancellations by week',
+      m.cancellations
+        ? `<div class="weeks" role="img" aria-label="Bookings and cancellations for the last 8 weeks">${m.cancellations
+            .map((w) => `<div class="week" title="Week of ${fmt(w.from)}: ${w.cancelled} of ${w.total} cancelled"><span style="height:${Math.round((w.total / peak) * 100)}%"><b style="height:${w.total ? Math.round((w.cancelled / w.total) * 100) : 0}%"></b></span><small>${fmt(w.from).slice(5)}</small></div>`)
+            .join('')}</div><small>Full bar: bookings by check-in week. Dark part: cancelled. ${sum(m.cancellations.map((w) => w.cancelled))} of ${sum(m.cancellations.map((w) => w.total))} cancelled in 8 weeks.</small>`
+        : thin,
+    ) +
+    '</div><div class="stats">' +
+    metric('Room use', m.roomUse == null ? 'Pending' : m.roomUse + '%', 'Rooms filled · 30 days') +
+    metric('Table use', m.tableUse == null ? 'Pending' : m.tableUse, 'Seatings per table per day') +
+    metric('Returning guests', m.returning ? m.returning.returning + ' of ' + m.returning.guests : 'Pending', 'More than one stay · 90 days') +
     '</div>'
   )
 }
@@ -611,15 +717,8 @@ async function draft(input) {
     throw e
   }
   const { data: d, kind: k } = review
-  const summary = Object.entries(d)
-    .filter(([key, v]) => !['id', 'tableId', 'roomId', 'kind', 'items'].includes(key) && v != null)
-    .map(([key, v]) =>
-      line(
-        esc(key.replace(/([A-Z])/g, ' $1')),
-        esc(['amount', 'total', 'subtotal', 'tax'].includes(key) ? money(v) : v),
-      ),
-    )
-    .join('')
+  const summary = summaryOf(d)
+  setStep(3)
   dialog(
     'Review · ' + k,
     `<div>${summary}${(d.items || []).map((i) => line(esc(i.name) + ' × ' + i.qty, money(i.price * i.qty))).join('')}</div>
@@ -627,9 +726,20 @@ async function draft(input) {
   )
 }
 function chat() {
+  // Guests get quick actions: three prompts the assistant answers, three that just open a page.
+  const quick = guest()
+    ? [
+        ['Find a room', 'prompt', 'Book a room for two tomorrow'],
+        ['Reserve a table', 'prompt', 'Reserve a table for 4 at 8 pm'],
+        ['Plan a stay and dinner', 'prompt', 'Room and dinner for two tomorrow'],
+        ['Explore the menu', 'chat-go', 'dining'],
+        ['Vegetarian dishes', 'chat-go', 'veg'],
+        ['My reservations', 'chat-go', 'bookings'],
+      ]
+    : [role() === 'service' ? 'New order' : 'Book a room for two tomorrow', 'Reserve a table for 4 at 8 pm', ...(manager() ? ['Weekly revenue', 'Friday food demand', 'Peak hours'] : [])].map((v) => [v, 'prompt', v])
   dialog(
-    guest() ? 'Your concierge' : 'Ask Feast',
-    `<p>${guest() ? 'Plan a stay or reserve a table.' : 'Ask about your shift or prepare a change.'} Keep personal details in the booking form.</p><div class="flex">${[role() === 'service' ? 'New order' : 'Book a room for two tomorrow', 'Reserve a table for 4 at 8 pm', ...(manager() ? ['Weekly revenue', 'Friday food demand', 'Peak hours'] : [])].map((v) => btn(v, 'prompt', 'mini', v)).join('')}</div>
+    'Ask Feast',
+    `<p>${guest() ? 'Hi, I’m Feast! Let me help you plan your perfect stay and dining experience.' : 'Ask about your shift or prepare a change.'} Keep personal details in the booking form.</p><div class="flex quick-actions">${quick.map(([label, act, v]) => btn(label, act, 'mini', v)).join('')}</div>
   <form id="ask" class="stack">${field('Your question', 'message', '', 'text', 'maxlength="100" autocomplete="off"')}<button class="btn btn-primary">Ask</button></form><div id="answer"></div>`,
   )
   $('#ask input').focus()
@@ -640,6 +750,26 @@ async function ask(message) {
   const a = await api('assistant', { message })
   back = a
   answer.innerHTML = `<small>${esc(a.engine)}</small><p>${esc(a.message)}</p>${a.action ? btn(a.action === 'review' ? 'Review change' : 'Open ' + pages[a.action], 'follow', 'accent') : ''}`
+  if (guest() && a.action === 'book' && a.fields) await offer(a.fields)
+}
+// Guest chat: pick the first free option and show a review card. Nothing is booked until Confirm.
+async function offer(f) {
+  const answer = $('#answer')
+  const o = await api('options', f)
+  const room = f.kind !== 'dinner',
+    dining = f.kind !== 'room'
+  const r = room ? o.rooms[0] : null,
+    d = dining ? o.dining.find((v) => !f.time || v.time === f.time) || o.dining[0] : null
+  if ((room && !r) || (dining && !d)) {
+    answer.insertAdjacentHTML('beforeend', `<p class="muted">${room && !r ? 'No room is free' : 'No table is free'} for that. Open booking to try other dates.</p>`)
+    return
+  }
+  draftInput = { ...f, roomId: r?.id, tableId: d?.id, time: d?.time }
+  review = await api('preview', draftInput)
+  answer.insertAdjacentHTML(
+    'beforeend',
+    `<div class="chat-card"><h3>Review before booking</h3>${summaryOf(review.data)}<small>Prices and availability are checked again when you confirm.</small><div class="flex">${btn('Confirm', 'confirm', 'primary')}${btn('Modify', 'follow')}${btn('Cancel', 'chat-cancel')}</div></div>`,
+  )
 }
 async function action(k, v) {
   switch (k) {
@@ -754,7 +884,7 @@ async function action(k, v) {
       await api('availability', {
         id: v,
         collection: page,
-        available: page === 'rooms' ? x.status !== 'available' : !x.available,
+        available: ['rooms', 'tables'].includes(page) ? x.status !== 'available' : !x.available,
       })
       return refresh()
     }
@@ -765,6 +895,16 @@ async function action(k, v) {
       return
     case 'close':
       return modal.close()
+    case 'table-filter':
+      tableFilter = v
+      return render(page)
+    case 'chat-cancel':
+      review = null
+      $('.chat-card')?.remove()
+      return
+    case 'chat-go':
+      modal.close()
+      return v === 'bookings' ? render('bookings') : siteAction('chat-go', v)
     case 'remove':
       cart.splice(Number(v), 1)
       return render(page)
@@ -799,6 +939,11 @@ async function action(k, v) {
       filters = {}
       cart = []
       notice('Confirmed · ' + review.id.slice(0, 8))
+      // Guests see a confirmation page with the reference; staff go to the bookings list.
+      if (guest() && ['room', 'dinner', 'both'].includes(review.kind)) {
+        done = review
+        return refresh('book')
+      }
       return refresh(
         ['room', 'dinner', 'both'].includes(review.kind) && role() !== 'service' ? 'bookings' : page,
       )

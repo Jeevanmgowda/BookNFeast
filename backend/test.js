@@ -51,9 +51,18 @@ async function run() {
     if (browser) await require('./browser-test').setup(root)
     const db = await getDb()
     // Standard catalog fills only empty collections (room 900, and table 99 in the browser run, already exist).
-    assert.deepEqual((await live('catalog', { collection: 'starter' })).added, { ...(browser ? {} : { tables: 20 }), menuItems: 28, guests: 10, staff: 10 })
+    assert.deepEqual((await live('catalog', { collection: 'starter' })).added, { ...(browser ? {} : { tables: 20 }), menuItems: 40, guests: 10, staff: 10 })
     assert.deepEqual((await live('catalog', { collection: 'starter' })).added, {})
-    assert.equal((await json('public')).menu.length, 28)
+    const listed = await json('public')
+    assert.equal(listed.menu.length, 40)
+    assert.equal(listed.menu.find((m) => m.name === 'Mutton Rogan Josh').veg, false)
+    // A removed sample dish comes back on the next click; nothing else is duplicated.
+    await db.collection('menuItems').deleteOne({ name: 'Kheer' })
+    assert.deepEqual((await live('catalog', { collection: 'starter' })).added, { menuItems: 1 })
+    // Starter dishes carry a verified veg flag; chicken and fish are the non-veg ones.
+    assert.equal(listed.menu.find((m) => m.name === 'Butter Chicken').veg, false)
+    assert.equal(listed.menu.find((m) => m.name === 'Dal Tadka').veg, true)
+    assert.ok(listed.rooms.every((r) => typeof r.amenities === 'string'))
     assert.ok((await db.collection('staff').find({}).toArray()).every((s) => !s.password && !s.passwordHash))
     await db.collection('menuItems').deleteMany({})
     await db.collection('guests').deleteMany({})
@@ -71,6 +80,16 @@ async function run() {
     await service('login', { username: 'kitchen', password: 'local-only-service' })
     await guest('login', { register: true, username: 'traveller', password: 'local-only-traveller' })
     assert.match((await fetch(root + '/')).headers.get('content-security-policy'), /script-src 'self'/)
+    const head = (await fetch(root + '/api/health')).headers
+    assert.equal(head.get('x-powered-by'), null)
+    assert.match(head.get('permissions-policy'), /camera=\(\)/)
+    // Search engines: guest page is described, staff app and API are kept out.
+    const home = await (await fetch(root + '/')).text()
+    assert.match(home, /rel="canonical"/)
+    JSON.parse(home.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])
+    assert.match(await (await fetch(root + '/admin/')).text(), /noindex/)
+    assert.match(await (await fetch(root + '/robots.txt')).text(), /Disallow: \/admin/)
+    assert.match(await (await fetch(root + '/sitemap.xml')).text(), /<urlset/)
     // Staff accounts: reset, deactivate, own password change and sign-out everywhere.
     await live('catalog', { collection: 'staff', username: 'temp', password: 'local-only-temp1', role: 'desk' })
     const tempId = (await live('state')).staff.find((x) => x.name === 'temp').userId
@@ -193,16 +212,39 @@ async function run() {
     const signed = await liveGuest('preview', { ...expiring, roomId: liveRoom.id })
     await liveGuest('confirm', { id: signed.id })
     assert.equal((await liveGuest('state')).bookings.length, 1)
+    // A guest holds at most 3 open bookings; the 4th is refused at review.
+    for (let i = 1; i < 3; i++) {
+      const more = { ...expiring, checkIn: add(day, i), checkOut: add(day, i + 1) }
+      const r = await liveGuest('preview', { ...more, roomId: (await liveGuest('options', more)).rooms[0].id })
+      await liveGuest('confirm', { id: r.id })
+    }
+    const fourth = { ...expiring, checkIn: add(day, 3), checkOut: add(day, 4) }
+    await liveGuest('preview', { ...fourth, roomId: (await liveGuest('options', fourth)).rooms[0].id }, 409)
     await liveGuest('logout', {})
     await liveGuest('state', undefined, 401)
     for (let i = 0; i < 5; i++) await liveGuest('login', { username: 'visiting', password: 'wrong-password' }, 401)
     await liveGuest('login', { username: 'visiting', password: 'local-only-guest' }, 429)
-    await db.collection('loginAttempts').updateOne({ username: 'visiting' }, { $set: { until: Date.now() - 1 } })
-    await liveGuest('login', { username: 'visiting', password: 'local-only-guest' })
+    // The lock is keyed to this username from this address only, never the bare username.
     assert.equal(await db.collection('loginAttempts').countDocuments({ username: 'visiting' }), 0)
+    const lockKey = { username: { $regex: '^visiting\\|' } }
+    assert.equal(await db.collection('loginAttempts').countDocuments(lockKey), 1)
+    await db.collection('loginAttempts').updateMany(lockKey, { $set: { start: Date.now() - 900001 } })
+    await liveGuest('login', { username: 'visiting', password: 'local-only-guest' })
+    assert.equal(await db.collection('loginAttempts').countDocuments(lockKey), 0)
+    // One address trying many accounts is stopped too, and so are scripted sign-ups.
+    const network = { username: { $regex: '^(ip|signup):' } }
+    await db.collection('loginAttempts').updateMany(network, { $set: { count: 30, start: Date.now() } })
+    await client()('login', { username: 'admin', password: 'local-only-wrong' }, 429)
+    await client()('login', { register: true, username: 'bulk-guest', password: 'local-only-bulk1' }, 429)
+    await db.collection('loginAttempts').deleteMany(network)
     console.log('PASS repricing, guest registration, capacity, assistant check-in, checkout, sign-out and failed sign-in lockout')
     const before = await live('state')
     assert.ok(before.report.anomalies.length && before.report.forecast[0].dishes.length)
+    // Manager extras come from the seeded history: top dishes, room use and weekly cancellations.
+    const more = before.report.more
+    assert.ok(more.popular.length && more.popular[0].qty >= more.popular.at(-1).qty)
+    assert.ok(more.roomUse >= 0 && more.roomUse <= 100)
+    assert.equal(more.cancellations.length, 8)
     const preview = await service('preview', {
       kind: 'order',
       tableId,
@@ -257,12 +299,27 @@ async function run() {
     const someGuest = (await staff('state')).guests[0]
     await staff('catalog/edit', { collection: 'guests', id: someGuest.id, phone: '9000000000' })
     await live('catalog/edit', { collection: 'rooms', id: room.id }, 400)
+    // Inherited object keys are not collection names.
+    await live('catalog/delete', { collection: 'constructor', id: room.id }, 400)
+    await live('catalog/edit', { collection: '__proto__', id: room.id, type: 'x' }, 400)
+    await live('history', { kind: 'constructor', before: '2100-01-01' }, 400)
     const busy = (await live('state')).bookings.find((b) => b.status === 'confirmed' && b.roomId).roomId
     await live('catalog/delete', { collection: 'rooms', id: busy }, 400)
     await live('catalog', { collection: 'rooms', number: '950', type: 'Spare', capacity: 1, pricePerNight: 1000 })
     const spare = (await live('state')).rooms.find((r) => r.number === '950')
     await live('catalog/delete', { collection: 'rooms', id: spare.id })
     assert.ok(!(await live('state')).rooms.some((r) => r.number === '950'))
+    // Tables: a free table goes into maintenance and drops out of dining search; a booked one cannot.
+    await live('catalog', { collection: 'tables', number: '95', section: 'Patio', capacity: 12 })
+    const patio = (await live('state')).tables.find((t) => t.number === '95')
+    await live('availability', { collection: 'tables', id: patio.id, available: false })
+    assert.equal((await live('state')).tables.find((t) => t.id === patio.id).status, 'maintenance')
+    assert.ok(!(await live('options', { kind: 'dinner', party: 12, checkIn: add(today(), 1) })).dining.some((d) => d.id === patio.id))
+    await staff('availability', { collection: 'tables', id: patio.id, available: true }, 403)
+    await live('availability', { collection: 'tables', id: patio.id, available: true })
+    assert.ok((await live('options', { kind: 'dinner', party: 12, checkIn: add(today(), 1) })).dining.some((d) => d.id === patio.id))
+    const seated = (await live('state')).reservations.find((r) => r.status === 'confirmed' && r.date >= today())
+    if (seated) await live('availability', { collection: 'tables', id: seated.tableId, available: false }, 400)
     await service('catalog/delete', { collection: 'menuItems', id: before.menuItems[0].id }, 403)
     await db.collection('bookings').insertOne({ id: 'ancient', guestName: 'Old stay', roomNumber: '101', checkIn: add(today(), -120), checkOut: add(today(), -119), status: 'checked-out', amount: 1 })
     const windowed = await live('state')

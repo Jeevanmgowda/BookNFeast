@@ -383,3 +383,187 @@ dialog.modal .modal-footer .btn-primary {
 .settings-grid .card > .btn {
   justify-self: start;
 }
+
+/* Weekly bookings with the cancelled share stacked at the bottom. */
+.weeks {
+  display: flex;
+  gap: 6px;
+  align-items: end;
+  height: 150px;
+  margin-bottom: 8px;
+}
+.week {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  height: 100%;
+  min-width: 0;
+  text-align: center;
+}
+.week span {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  min-height: 3px;
+  border-radius: 5px 5px 0 0;
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  overflow: hidden;
+}
+.week b {
+  display: block;
+  background: var(--accent);
+}
+.week small {
+  margin-top: 4px;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Table status: a text label on each card plus colour, and filter chips with counts. */
+.table-card.maintenance {
+  border-color: color-mix(in srgb, var(--text-muted) 45%, transparent);
+  opacity: 0.85;
+}
+.table-state {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.state-available {
+  background: color-mix(in srgb, #10b981 16%, transparent);
+  color: #047857;
+}
+.state-reserved {
+  background: color-mix(in srgb, #f59e0b 18%, transparent);
+  color: #92400e;
+}
+.state-occupied {
+  background: color-mix(in srgb, #ef4444 15%, transparent);
+  color: #b91c1c;
+}
+.state-maintenance {
+  background: color-mix(in srgb, var(--text-muted) 18%, transparent);
+  color: var(--text-secondary);
+}
+html[data-mode='dark'] .state-available {
+  color: #6ee7b7;
+}
+html[data-mode='dark'] .state-reserved {
+  color: #fcd34d;
+}
+html[data-mode='dark'] .state-occupied {
+  color: #fca5a5;
+}
+.table-states {
+  margin-bottom: 14px;
+}
+.table-states .chip b {
+  margin-left: 4px;
+}
+
+/* Filter chips: guest menu categories and staff table statuses. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.chip {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Ask Feast review card: shown in the chat before anything is booked. */
+.chat-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-surface));
+}
+.chat-card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.quick-actions {
+  flex-wrap: wrap;
+}
+
+/* Booking: free rooms as selectable cards. */
+.room-pick {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.room-pick legend {
+  margin-bottom: 10px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.room-pick .room-grid {
+  max-height: 560px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.room-card.pick {
+  display: grid;
+  gap: 4px;
+}
+.room-card.pick input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.room-card.pick:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.room-card.pick:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.pick-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.pick-check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  color: transparent;
+  font-size: 13px;
+}
+.room-card.pick:has(input:checked) .pick-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.room-card.pick .room-price small {
+  font-size: 12px;
+  font-weight: 500;
+}

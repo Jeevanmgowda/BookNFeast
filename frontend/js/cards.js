@@ -42,14 +42,17 @@ function menuCard(m) {
 }
 
 function tableCard(t) {
-  const icon = { available: '🟢', occupied: '🔴', reserved: '🟡' }
+  const label = { available: 'Available', occupied: 'Occupied', reserved: 'Reserved ' + (t.reservedAt || ''), maintenance: 'Maintenance' }
+  const order = t.status === 'maintenance' || role() === 'desk' ? '' : btn(t.status === 'occupied' ? 'View orders' : 'Take order', 'table-order', 'mini', t.number)
+  // Managers switch a free table into maintenance and back, like rooms.
+  const service = manager() && page === 'tables' && ['available', 'maintenance'].includes(t.status) ? btn(t.status === 'available' ? 'Maintenance' : 'Enable', 'toggle', 'mini', t.id) : ''
   return `
     <div class="table-card ${t.status}">
-      <div style="font-size:1.5rem;">${icon[t.status] || '⚪'}</div>
+      <span class="table-state state-${t.status}">${esc(label[t.status] || t.status)}</span>
       <div class="table-num">T${esc(t.number)}</div>
       <div class="table-cap">${t.capacity} seats · ${esc(t.section)}</div>
       <div style="margin-top:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
-        ${role() === 'desk' ? '' : btn(t.status === 'available' ? 'Take order' : 'View orders', 'table-order', 'mini', t.number)}${page === 'tables' ? manage(t) : ''}
+        ${order}${service}${page === 'tables' ? manage(t) : ''}
 
       </div>
     </div>`

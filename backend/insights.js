@@ -3,7 +3,39 @@ const sum = (a) => a.reduce((s, x) => s + x, 0)
 const mean = (a) => (a.length ? sum(a) / a.length : 0)
 const rank = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1])
 const dayOf = (t) => t?.slice(0, 10)
-function insights({ rooms, bookings, orders, menuItems }, t = today()) {
+// Manager extras over the last 30 days. Each part is null when there is too little data to say anything.
+function extras({ rooms = [], tables = [], bookings = [], orders = [], reservations = [] }, t) {
+  const start = add(t, -30)
+  const month = days(start, 30)
+  const sold = orders.filter((o) => o.status === 'completed' && dayOf(o.completedAt) >= start && dayOf(o.completedAt) < t)
+  const qty = {}
+  for (const o of sold) for (const i of o.items) qty[i.name] = (qty[i.name] || 0) + i.qty
+  const popular = rank(qty)
+    .slice(0, 5)
+    .map(([name, n]) => ({ name, qty: n }))
+  // Cancellations per week, by check-in date, for the last 8 full weeks.
+  const weeks = [7, 6, 5, 4, 3, 2, 1, 0].map((w) => {
+    const from = add(t, -7 * (w + 1)),
+      to = add(t, -7 * w)
+    const inWeek = bookings.filter((b) => b.checkIn >= from && b.checkIn < to)
+    return { from, total: inWeek.length, cancelled: inWeek.filter((b) => b.status === 'cancelled').length }
+  })
+  const kept = bookings.filter((b) => b.status !== 'cancelled' && b.checkIn >= add(t, -90) && b.checkIn < t)
+  const per = {}
+  for (const b of kept) if (b.guestName) per[b.guestName] = (per[b.guestName] || 0) + 1
+  const guests = Object.values(per)
+  const stays = bookings.filter((b) => b.roomId && b.status !== 'cancelled')
+  const nightsUsed = sum(month.map((d) => new Set(stays.filter((b) => b.checkIn <= d && d < b.checkOut).map((b) => b.roomId)).size))
+  const seatings = reservations.filter((r) => r.status !== 'cancelled' && r.date >= start && r.date < t).length
+  return {
+    popular: popular.length ? popular : null,
+    cancellations: sum(weeks.map((w) => w.total)) >= 5 ? weeks : null,
+    returning: guests.length >= 5 ? { guests: guests.length, returning: guests.filter((n) => n > 1).length } : null,
+    roomUse: rooms.length && stays.length ? Math.round((nightsUsed / (rooms.length * 30)) * 100) : null,
+    tableUse: tables.length && seatings ? Math.round((seatings / (tables.length * 30)) * 10) / 10 : null,
+  }
+}
+function insights({ rooms, bookings, orders, menuItems, tables, reservations }, t = today()) {
   const stays = bookings.filter((b) => b.roomId && b.status !== 'cancelled')
   const occupied = (d) =>
     new Set(stays.filter((b) => b.checkIn <= d && d < b.checkOut).map((b) => b.roomId)).size
@@ -71,6 +103,7 @@ function insights({ rooms, bookings, orders, menuItems }, t = today()) {
     error,
     peak: foodReady ? rank(hours)[0]?.[0] : null,
     days: history.filter((x) => x.total).length,
+    more: extras({ rooms, tables, bookings, orders, reservations }, t),
   }
 }
 // Only a fixed vocabulary can leave the server. No raw user text or database data.
