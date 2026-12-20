@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const sandbox = require('./sandbox')
 const { once } = require('events')
 async function run() {
-  const rs = await sandbox()
+  const pg = await sandbox()
   process.env.BNF_ADMIN_PASSWORD = 'local-test-only-pass'
   const { initialize, getDb, close } = require('./db')
   const app = require('./server')
@@ -91,7 +91,8 @@ async function run() {
       roomId,
     }
     const old = await staff('preview', expiring)
-    await db.collection('rooms').updateOne({ id: roomId }, { $inc: { pricePerNight: 100 } })
+    const priced = await db.collection('rooms').findOne({ id: roomId })
+    await db.collection('rooms').updateOne({ id: roomId }, { $set: { pricePerNight: priced.pricePerNight + 100 } })
     await staff('confirm', { id: old.id }, 409)
     await staff('options', { ...req, party: 0 }, 400)
     assert.equal((await staff('options', { ...req, party: 9 })).rooms.length, 0)
@@ -166,7 +167,7 @@ async function run() {
   } finally {
     server.close()
     await close()
-    await rs.stop()
+    await pg.stop()
   }
 }
 run().catch((e) => {

@@ -26,7 +26,7 @@ app.get(
 const setup = new Map()
 app.get('/api/capabilities', (_req,res)=>{
   res.set('Cache-Control','no-store')
-  res.json({database:!!process.env.BNF_MONGO_URI,cloud:!!process.env.GROQ_API_KEY})
+  res.json({database:!!process.env.DATABASE_URL,cloud:!!process.env.GROQ_API_KEY})
 })
 app.use('/api/:mode', async (req, res, next) => {
   try {
@@ -91,6 +91,9 @@ api.post(
         401,
       )
     }
+    const stale = { expires: { $lt: new Date() } }
+    await db.collection('sessions').deleteMany(stale)
+    await db.collection('drafts').deleteMany(stale)
     const token = randomBytes(32).toString('hex')
     await db
       .collection('sessions')

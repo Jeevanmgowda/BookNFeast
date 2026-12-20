@@ -247,7 +247,8 @@ async function confirm(db, user, id) {
         check(draft && draft.expires > new Date(), 'Draft expired. Review again.', 409)
         if (draft.saved) return
         const current = await prepare(db, user, draft.input, s)
-        check(JSON.stringify(current) === JSON.stringify(draft.preview), conflict, 409)
+        // Compare against the stored string: JSONB storage does not keep object key order.
+        check(JSON.stringify(current) === draft.fingerprint, conflict, 409)
         await save(db, user, draft, s)
       }),
     )
@@ -268,6 +269,7 @@ async function preview(db, user, input) {
       sessionId: user.sessionId,
       input,
       preview: result,
+      fingerprint: JSON.stringify(result),
       expires: new Date(Date.now() + 900000),
     })
   return { id, kind: result.kind, data: result.data }

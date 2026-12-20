@@ -53,7 +53,7 @@ function renderHome(container) {
               <div class="home-metric-value">${activeOrders}</div>
             </div>
           </div>
-          <div class="home-live">${mode === 'demo' ? 'Simulated data' : 'Connected to MongoDB'}</div>
+          <div class="home-live">${mode === 'demo' ? 'Simulated data' : 'Connected to the database'}</div>
         </div>
         <div class="home-side-stack">
           <div class="home-mini-card">

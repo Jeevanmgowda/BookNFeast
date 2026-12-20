@@ -9,7 +9,7 @@ const { initialize, close } = require('./db')
     console.error(
       'Initialization failed',
       e.name,
-      e.code || 'Check BNF_MONGO_URI, BNF_ADMIN_PASSWORD and Atlas access',
+      e.code || 'Check DATABASE_URL and BNF_ADMIN_PASSWORD',
     )
     process.exitCode = 1
   })

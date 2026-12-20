@@ -1,64 +1,219 @@
-const { MongoClient } = require('mongodb')
+const { Pool } = require('pg')
 const bcrypt = require('bcryptjs')
 const { randomUUID } = require('crypto')
 require('dotenv').config({ path: require('path').join(__dirname, '.env') })
-let connection
+
+// Postgres store. Each collection is a table of JSONB documents and each mode
+// (live, demo) is its own schema. The small query API mirrors the in-tab store in
+// practice.js, so actions.js and operations.js run unchanged on both.
+let pool
+function connect() {
+  const url = process.env.DATABASE_URL
+  if (!url) throw Error('Set DATABASE_URL first')
+  return (pool ||= new Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 5000 }))
+}
+async function run(session, sql, params = []) {
+  try {
+    const r = await (session?.client || connect()).query(sql, params)
+    return { rows: r.rows, count: r.rowCount }
+  } catch (e) {
+    if (e.code === '23505') e.code = 11000 // unique violation: callers treat it as a conflict
+    throw e
+  }
+}
+const quote = (s) => '"' + s + '"'
+const ops = { $gt: '>', $gte: '>=', $lt: '<', $lte: '<=' }
+// Translate the filter shapes the app uses into SQL over the doc column.
+function where(filter = {}, params) {
+  const add = (v) => '$' + params.push(v)
+  const equal = {},
+    parts = []
+  for (const [k, v] of Object.entries(filter)) {
+    if (k === '_id') parts.push('_id = ' + add(v))
+    else if (v && typeof v === 'object' && !(v instanceof Date) && !Array.isArray(v))
+      for (const [op, x] of Object.entries(v)) {
+        if (op === '$in') parts.push(add(JSON.stringify(x)) + '::jsonb @> jsonb_build_array(doc->' + add(k) + '::text)')
+        else if (op === '$regex') parts.push('doc->>' + add(k) + '::text ~ ' + add(x))
+        else if (ops[op]) {
+          const field = '(doc->>' + add(k) + '::text)'
+          if (typeof x === 'number') parts.push(field + '::numeric ' + ops[op] + ' ' + add(x))
+          else if (x instanceof Date)
+            parts.push(field + '::timestamptz ' + ops[op] + ' ' + add(x.toISOString()) + '::timestamptz')
+          else parts.push(field + ' ' + ops[op] + ' ' + add(String(x)))
+        } else throw Error('Unsupported filter ' + op)
+      }
+    else equal[k] = v
+  }
+  if (Object.keys(equal).length) parts.push('doc @> ' + add(JSON.stringify(equal)) + '::jsonb')
+  return parts.join(' AND ') || 'true'
+}
+function read(row, projection) {
+  const doc = { ...row.doc }
+  if (projection?._id !== 0) doc._id = row._id
+  // JSONB has no date type; the app compares expires against Date objects.
+  if (typeof doc.expires === 'string') doc.expires = new Date(doc.expires)
+  return doc
+}
+function database(schema) {
+  function collection(name) {
+    const table = quote(schema) + '.' + quote(name)
+    const select = (opts, sql, filter, tail = '') => {
+      const params = []
+      return run(opts.session, sql + ' WHERE ' + where(filter, params) + tail, params)
+    }
+    return {
+      find(filter, opts = {}) {
+        let order = '_id',
+          limit = 0
+        return {
+          // shortcut: sorts compare text, enough for the ISO dates the app sorts by.
+          sort(spec) {
+            const [[k, dir]] = Object.entries(spec)
+            const field = "doc->>'" + k.replace(/\W/g, '') + "'"
+            order = dir < 0 ? field + ' DESC NULLS LAST, _id DESC' : field + ' ASC NULLS FIRST, _id'
+            return this
+          },
+          limit(n) {
+            limit = Number(n) || 0
+            return this
+          },
+          async toArray() {
+            const tail = ' ORDER BY ' + order + (limit ? ' LIMIT ' + limit : '')
+            const { rows } = await select(opts, `SELECT _id, doc FROM ${table}`, filter, tail)
+            return rows.map((r) => read(r, opts.projection))
+          },
+        }
+      },
+      async findOne(filter, opts = {}) {
+        const { rows } = await select(opts, `SELECT _id, doc FROM ${table}`, filter, ' LIMIT 1')
+        return rows[0] ? read(rows[0], opts.projection) : null
+      },
+      async countDocuments(filter, opts = {}) {
+        const { rows } = await select(opts, `SELECT count(*)::int AS n FROM ${table}`, filter)
+        return rows[0].n
+      },
+      async insertOne(row, opts = {}) {
+        const { _id, ...doc } = row
+        const { rows } = await run(opts.session, `INSERT INTO ${table} (doc) VALUES ($1::jsonb) RETURNING _id`, [
+          JSON.stringify(doc),
+        ])
+        return { insertedId: rows[0]._id }
+      },
+      async insertMany(items, opts = {}) {
+        const sql = `INSERT INTO ${table} (doc) SELECT value FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY ORDER BY ordinality`
+        await run(opts.session, sql, [JSON.stringify(items)])
+      },
+      async updateOne(filter, update, opts = {}) {
+        if (Object.keys(update).some((k) => k !== '$set')) throw Error('Only $set updates are supported')
+        const params = [JSON.stringify(update.$set)]
+        const cond = where(filter, params)
+        // The outer filter is rechecked after waiting on a row lock, which keeps conditional updates safe.
+        const sql = `UPDATE ${table} SET doc = doc || $1::jsonb WHERE ${cond} AND _id = (SELECT _id FROM ${table} WHERE ${cond} LIMIT 1)`
+        return { matchedCount: (await run(opts.session, sql, params)).count }
+      },
+      async deleteOne(filter, opts = {}) {
+        const params = []
+        const cond = where(filter, params)
+        const sql = `DELETE FROM ${table} WHERE ${cond} AND _id = (SELECT _id FROM ${table} WHERE ${cond} LIMIT 1)`
+        await run(opts.session, sql, params)
+      },
+      async deleteMany(filter, opts = {}) {
+        await select(opts, `DELETE FROM ${table}`, filter)
+      },
+      async indexExists(index) {
+        const { rows } = await run(null, 'SELECT to_regclass($1) IS NOT NULL AS ok', [
+          quote(schema) + '.' + quote(name + '_' + index),
+        ])
+        return rows[0].ok
+      },
+    }
+  }
+  const client = {
+    async withSession(fn) {
+      const conn = await connect().connect()
+      try {
+        return await fn({
+          client: conn,
+          async withTransaction(work) {
+            await conn.query('BEGIN')
+            try {
+              const result = await work()
+              await conn.query('COMMIT')
+              return result
+            } catch (e) {
+              await conn.query('ROLLBACK')
+              throw e
+            }
+          },
+        })
+      } finally {
+        conn.release()
+      }
+    },
+  }
+  return { collection, client, schema, command: () => run(null, 'SELECT 1') }
+}
 async function getDb(mode) {
   if (!['live', 'demo'].includes(mode)) throw Error('Invalid mode')
-  // Never default to the legacy database.
-  const uri = process.env.BNF_MONGO_URI
-  if (!uri) throw Error('Set BNF_MONGO_URI first')
-  connection ||= new MongoClient(uri, { serverSelectionTimeoutMS: 5000 }).connect().catch((e) => {
-    connection = null
-    throw e
-  })
-  return (await connection).db('booknfeast_' + mode)
+  connect()
+  return database('booknfeast_' + mode)
 }
 async function close() {
-  if (connection) await (await connection).close()
-  connection = null
+  if (pool) await pool.end()
+  pool = null
 }
-const indexes = {
-  users: { username: 1 },
-  sessions: { token: 1 },
-  rooms: { number: 1 },
-  tables: { number: 1 },
-  menuItems: { name: 1 },
-  bookings: { id: 1 },
-  orders: { id: 1 },
-  claims: { slot: 1 },
-  drafts: { id: 1 },
-  activity: { id: 1 },
-  guests: { id: 1 },
-  staff: { id: 1 },
-  reservations: { id: 1 },
+// Unique key per table. Index names end in _1 so the readiness check (number_1) finds them.
+const keys = {
+  users: 'username',
+  sessions: 'token',
+  rooms: 'number',
+  tables: 'number',
+  menuItems: 'name',
+  bookings: 'id',
+  orders: 'id',
+  claims: 'slot',
+  drafts: 'id',
+  activity: 'id',
+  guests: 'id',
+  staff: 'id',
+  reservations: 'id',
 }
+const lookups = [
+  ['bookings', 'checkIn'],
+  ['orders', 'completedAt'],
+  ['reservations', 'date'],
+  ['claims', 'bookingId'],
+  ['sessions', 'expires'],
+  ['drafts', 'expires'],
+]
 async function initialize(mode) {
   const db = await getDb(mode)
-  for (const [name, keys] of Object.entries(indexes))
-    await db.collection(name).createIndex(keys, { unique: true })
-  for (const name of ['sessions', 'drafts'])
-    await db.collection(name).createIndex({ expires: 1 }, { expireAfterSeconds: 0 })
-  for (const [name, key] of [
-    ['bookings', 'checkIn'],
-    ['orders', 'completedAt'],
-    ['reservations', 'date'],
-    ['claims', 'bookingId'],
-  ])
-    await db.collection(name).createIndex({ [key]: 1 })
+  const s = quote(db.schema)
+  await db.client.withSession((session) =>
+    session.withTransaction(async () => {
+      // Serialize concurrent cold starts creating the same objects.
+      await run(session, 'SELECT pg_advisory_xact_lock(hashtext($1))', [db.schema])
+      await run(session, `CREATE SCHEMA IF NOT EXISTS ${s}`)
+      for (const [name, key] of Object.entries(keys)) {
+        const t = s + '.' + quote(name)
+        await run(session, `CREATE TABLE IF NOT EXISTS ${t} (_id bigserial PRIMARY KEY, doc jsonb NOT NULL)`)
+        await run(session, `CREATE UNIQUE INDEX IF NOT EXISTS ${quote(name + '_' + key + '_1')} ON ${t} ((doc->>'${key}'))`)
+      }
+      for (const [name, key] of lookups)
+        await run(session, `CREATE INDEX IF NOT EXISTS ${quote(name + '_' + key + '_i')} ON ${s}.${quote(name)} ((doc->>'${key}'))`)
+    }),
+  )
   if (mode === 'live') {
     const password = process.env.BNF_ADMIN_PASSWORD
     if (!(await db.collection('users').findOne({ username: 'admin' }))) {
       if (!password || password.length < 12)
         throw Error('Set BNF_ADMIN_PASSWORD (12+ characters) before live initialization')
-      await db
-        .collection('users')
-        .insertOne({
-          id: randomUUID(),
-          username: 'admin',
-          role: 'manager',
-          hash: await bcrypt.hash(password, 12),
-        })
+      await db.collection('users').insertOne({
+        id: randomUUID(),
+        username: 'admin',
+        role: 'manager',
+        hash: await bcrypt.hash(password, 12),
+      })
     }
   } else if (!(await db.collection('rooms').countDocuments())) {
     const data = require('./demo')()
@@ -69,7 +224,6 @@ async function initialize(mode) {
       }),
     )
   }
-  await db.command({ ping: 1 })
-  await db.collection('rooms').findOne({}, { projection: { _id: 1 } })
+  await db.command()
 }
 module.exports = { getDb, initialize, close }
