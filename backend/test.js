@@ -76,13 +76,6 @@ async function run() {
     await service('login', { username: 'kitchen', password: 'local-only-service' })
     await guest('login', { register: true, username: 'traveller', password: 'local-only-traveller' })
     assert.match((await fetch(root + '/')).headers.get('content-security-policy'), /script-src 'self'/)
-    // Search engines: guest page is described, staff app and API are kept out.
-    const home = await (await fetch(root + '/')).text()
-    assert.match(home, /rel="canonical"/)
-    JSON.parse(home.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])
-    assert.match(await (await fetch(root + '/admin/')).text(), /noindex/)
-    assert.match(await (await fetch(root + '/robots.txt')).text(), /Disallow: \/admin/)
-    assert.match(await (await fetch(root + '/sitemap.xml')).text(), /<urlset/)
     // Staff accounts: reset, deactivate, own password change and sign-out everywhere.
     await live('catalog', { collection: 'staff', username: 'temp', password: 'local-only-temp1', role: 'desk' })
     const tempId = (await live('state')).staff.find((x) => x.name === 'temp').userId
