@@ -295,6 +295,10 @@ async function run() {
     assert.ok(
       msg.message.includes(before.report.recent.reduce((s, r) => s + r.total, 0).toLocaleString('en-IN')),
     )
+    // The assistant is capped per user so it cannot be used to burn the paid Groq quota.
+    for (let i = 0; i < 19; i++) await live('assistant', { message: 'weekly revenue' })
+    await live('assistant', { message: 'weekly revenue' }, 429)
+    await db.collection('loginAttempts').deleteMany({ username: { $regex: '^assistant:' } })
     const { answer } = require('./insights')
     const original = global.fetch
     try {

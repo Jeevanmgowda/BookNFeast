@@ -285,7 +285,15 @@ api.post(
 )
 api.post(
   '/assistant',
-  route(async (req) => answer(clean(req.body.message), await state(req), req.user)),
+  route(async (req) => {
+    // The assistant can call the paid Groq API, so cap it per signed-in user:
+    // 20 questions per 15 minutes. The local built-in answers are free, but the
+    // same endpoint serves both, so the limit covers every call.
+    const key = 'assistant:' + req.user.id
+    check(!(await tooMany(req.db, key, 20)), 'Too many assistant questions. Try again in 15 minutes.', 429)
+    await bump(req.db, key)
+    return answer(clean(req.body.message), await state(req), req.user)
+  }),
 )
 api.post('/catalog',route(req=>catalog(req,userRecord)))
 api.post('/availability',route(availability))
