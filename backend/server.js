@@ -7,6 +7,9 @@ const { getDb, initialize } = require('./db')
 const { preview, confirm, options, check, clean } = require('./actions')
 const { answer } = require('./insights')
 const app = express()
+// Same policy as vercel.json. Inline styles stay allowed for chart and card sizing.
+const csp =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 const hash = (s) => createHash('sha256').update(s).digest('hex')
 const route = (fn) => async (req, res, next) => {
   try {
@@ -15,6 +18,15 @@ const route = (fn) => async (req, res, next) => {
     next(e)
   }
 }
+app.use((req, res, next) => {
+  res.set({
+    'Content-Security-Policy': csp,
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  })
+  next()
+})
 app.use(express.json({ limit: '24kb' }))
 app.use('/assets', express.static(path.join(__dirname, '../assets')))
 app.use(express.static(path.join(__dirname, '../frontend')))
@@ -85,14 +97,17 @@ api.get(
     return { ready }
   }),
 )
-async function userRecord(db, username, password, role) {
-  username = clean(username).toLowerCase()
-  check(/^[a-z0-9_.@-]{3,80}$/.test(username), 'Use a valid username of at least three letters')
+async function newHash(password) {
   check(
     typeof password === 'string' && password.length >= 10 && Buffer.byteLength(password) <= 72,
     'Use 10–72 password characters',
   )
-  const user = { id: randomUUID(), username, role, hash: await bcrypt.hash(password, 12) }
+  return bcrypt.hash(password, 12)
+}
+async function userRecord(db, username, password, role) {
+  username = clean(username).toLowerCase()
+  check(/^[a-z0-9_.@-]{3,80}$/.test(username), 'Use a valid username of at least three letters')
+  const user = { id: randomUUID(), username, role, hash: await newHash(password) }
   await db.collection('users').insertOne(user)
   return user
 }
@@ -111,12 +126,20 @@ api.post(
     let u
     if (register) u = await userRecord(db, username, password, 'guest')
     else {
-      u = await db.collection('users').findOne({ username: clean(username).toLowerCase() })
-      check(
-        u && typeof password === 'string' && (await bcrypt.compare(password, u.hash)),
-        'Check username and password',
-        401,
-      )
+      const name = clean(username).toLowerCase()
+      const attempts = db.collection('loginAttempts')
+      const tries = await attempts.findOne({ username: name })
+      check(!(tries?.until > Date.now()), 'Too many failed sign-ins. Try again in 15 minutes.', 429)
+      u = await db.collection('users').findOne({ username: name })
+      const ok = u && u.active !== false && typeof password === 'string' && (await bcrypt.compare(password, u.hash))
+      if (!ok) {
+        // shortcut: counted per username only, add a per-IP limit if spraying across accounts appears.
+        const count = (tries && !tries.until ? tries.count : 0) + 1
+        const next = { count, until: count >= 5 ? Date.now() + 900000 : null }
+        if (tries) await attempts.updateOne({ username: name }, { $set: next })
+        else await attempts.insertOne({ username: name, ...next })
+      } else if (tries) await attempts.deleteOne({ username: name })
+      check(ok, 'Check username and password', 401)
     }
     const stale = { expires: { $lt: new Date() } }
     await db.collection('sessions').deleteMany(stale)
@@ -153,8 +176,39 @@ api.use(async (req, res, next) => {
 api.post(
   '/logout',
   route(async (req, res) => {
-    await req.db.collection('sessions').deleteOne({ _id: req.user._id })
+    // Signing out ends the user's sessions on every device.
+    await req.db.collection('sessions').deleteMany({ id: req.user.id })
     res.clearCookie('bnf')
+    return { ok: true }
+  }),
+)
+api.post(
+  '/password',
+  route(async ({ db, user, body }) => {
+    const u = await db.collection('users').findOne({ id: user.id })
+    check(typeof body.current === 'string' && (await bcrypt.compare(body.current, u.hash)), 'Current password is wrong', 403)
+    await db.collection('users').updateOne({ id: u.id }, { $set: { hash: await newHash(body.password) } })
+    await db.collection('sessions').deleteMany({ id: u.id, sessionId: { $ne: user.sessionId } })
+    return { ok: true }
+  }),
+)
+// Manager actions on staff accounts: reset a password, or switch an account off and on.
+api.post(
+  '/staff',
+  route(async ({ db, user, body }) => {
+    check(user.role === 'manager', 'Access denied', 403)
+    const id = clean(body.userId)
+    check(id !== user.id, 'Use Change password for your own account')
+    const target = await db.collection('users').findOne({ id })
+    check(target && target.role !== 'guest', 'Staff account not found', 404)
+    if (body.action === 'reset') await db.collection('users').updateOne({ id }, { $set: { hash: await newHash(body.password) } })
+    else {
+      check(['deactivate', 'activate'].includes(body.action))
+      const active = body.action === 'activate'
+      await db.collection('users').updateOne({ id }, { $set: { active } })
+      await db.collection('staff').updateOne({ userId: id }, { $set: { active } })
+    }
+    await db.collection('sessions').deleteMany({ id })
     return { ok: true }
   }),
 )

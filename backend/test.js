@@ -61,6 +61,30 @@ async function run() {
     await staff('login', { username: 'frontdesk', password: 'local-only-desk' })
     await service('login', { username: 'kitchen', password: 'local-only-service' })
     await guest('login', { register: true, username: 'traveller', password: 'local-only-traveller' })
+    assert.match((await fetch(root + '/')).headers.get('content-security-policy'), /script-src 'self'/)
+    // Staff accounts: reset, deactivate, own password change and sign-out everywhere.
+    await live('catalog', { collection: 'staff', username: 'temp', password: 'local-only-temp1', role: 'desk' })
+    const tempId = (await live('state')).staff.find((x) => x.name === 'temp').userId
+    const temp = client(),
+      temp2 = client()
+    await temp('login', { username: 'temp', password: 'local-only-temp1' })
+    await temp2('login', { username: 'temp', password: 'local-only-temp1' })
+    await temp('password', { current: 'wrong-one-here', password: 'local-only-temp2' }, 403)
+    await temp('password', { current: 'local-only-temp1', password: 'local-only-temp2' })
+    await temp2('state', undefined, 401)
+    await temp('state')
+    await staff('staff', { action: 'deactivate', userId: tempId }, 403)
+    await live('staff', { action: 'deactivate', userId: (await live('state')).user.id }, 400)
+    await live('staff', { action: 'deactivate', userId: tempId })
+    await temp('state', undefined, 401)
+    await temp('login', { username: 'temp', password: 'local-only-temp2' }, 401)
+    assert.equal((await live('state')).staff.find((x) => x.userId === tempId).active, false)
+    await live('staff', { action: 'activate', userId: tempId })
+    await live('staff', { action: 'reset', userId: tempId, password: 'local-only-temp3' })
+    await temp('login', { username: 'temp', password: 'local-only-temp3' })
+    await temp2('login', { username: 'temp', password: 'local-only-temp3' })
+    await temp('logout', {})
+    await temp2('state', undefined, 401)
     await guest('catalog', { collection: 'rooms', number: '901', type: 'King', capacity: 2, pricePerNight: 1 }, 403)
     await staff('catalog', { collection: 'staff', username: 'sneaky', password: 'local-only-sneaky', role: 'manager' }, 403)
     assert.equal((await guest('state')).report, undefined)
@@ -95,7 +119,7 @@ async function run() {
     await staff('confirm', { id: cancel.id })
     assert.equal(await db.collection('claims').countDocuments({ bookingId: id }), 0)
     console.log(
-      'PASS setup checklist data, public listing, staff accounts, role filtering, competing approvals, idempotency, checkout turnover, cancellation',
+      'PASS setup checklist data, public listing, CSP, staff accounts and passwords, role filtering, competing approvals, idempotency, checkout turnover, cancellation',
     )
     await guest('preview', { kind: 'order', tableId, items: [] }, 403)
     const expiring = {
@@ -127,7 +151,12 @@ async function run() {
     assert.equal((await liveGuest('state')).bookings.length, 1)
     await liveGuest('logout', {})
     await liveGuest('state', undefined, 401)
-    console.log('PASS repricing, guest registration, capacity, assistant check-in, checkout and sign-out')
+    for (let i = 0; i < 5; i++) await liveGuest('login', { username: 'visiting', password: 'wrong-password' }, 401)
+    await liveGuest('login', { username: 'visiting', password: 'local-only-guest' }, 429)
+    await db.collection('loginAttempts').updateOne({ username: 'visiting' }, { $set: { until: Date.now() - 1 } })
+    await liveGuest('login', { username: 'visiting', password: 'local-only-guest' })
+    assert.equal(await db.collection('loginAttempts').countDocuments({ username: 'visiting' }), 0)
+    console.log('PASS repricing, guest registration, capacity, assistant check-in, checkout, sign-out and failed sign-in lockout')
     const before = await live('state')
     assert.ok(before.report.anomalies.length && before.report.forecast[0].dishes.length)
     const preview = await service('preview', {

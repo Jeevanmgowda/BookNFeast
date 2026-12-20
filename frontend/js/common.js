@@ -223,8 +223,18 @@ function catalog() {
     counts +
     filter +
     recordTable(
-      columns,
-      people.map((x) => columns.map((c) => esc(c === 'salary' && x[c] ? money(x[c]) : x[c] || '—'))),
+      team ? columns.concat('status', 'account') : columns,
+      people.map((x) => {
+        const cells = columns.map((c) => esc(c === 'salary' && x[c] ? money(x[c]) : x[c] || '—'))
+        if (!team) return cells
+        const off = x.active === false
+        return cells.concat(
+          off ? tag('inactive') : tag('active'),
+          x.userId && x.userId !== state.user.id
+            ? btn('Reset password', 'staff-reset', 'mini', x.userId) + btn(off ? 'Activate' : 'Deactivate', 'staff-toggle', 'mini', x.userId)
+            : '',
+        )
+      }),
     )
   )
 }
@@ -475,6 +485,21 @@ async function action(k, v) {
       return
     case 'add':
       return catalogForm()
+    case 'password':
+      return dialog(
+        'Change password',
+        `<form id="password" class="stack">${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}${field('New password', 'password', '', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<small>Signs you out on your other devices.</small><button class="btn btn-primary">Save password</button></form>`,
+      )
+    case 'staff-reset':
+      return dialog(
+        'Reset staff password',
+        `<form id="reset" class="stack"><input type="hidden" name="userId" value="${esc(v)}">${field('New password', 'password', '', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<small>The account is signed out everywhere. Share the new password in person.</small><button class="btn btn-primary">Reset password</button></form>`,
+      )
+    case 'staff-toggle': {
+      const x = state.staff.find((y) => y.userId === v)
+      await api('staff', { action: x.active === false ? 'activate' : 'deactivate', userId: v })
+      return refresh()
+    }
     case 'toggle': {
       const x = state[page].find((y) => y.id === v)
       await api('availability', {
@@ -557,6 +582,14 @@ async function submit(form) {
     }
     case 'ask':
       return ask(f.message)
+    case 'password':
+      await api('password', f)
+      modal.close()
+      return notice('Password changed')
+    case 'reset':
+      await api('staff', { action: 'reset', ...f })
+      modal.close()
+      return notice('Password reset')
   }
 }
 async function run(button, fn) {

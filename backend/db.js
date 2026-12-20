@@ -33,6 +33,7 @@ function where(filter = {}, params) {
       for (const [op, x] of Object.entries(v)) {
         if (op === '$in') parts.push(add(JSON.stringify(x)) + '::jsonb @> jsonb_build_array(doc->' + add(k) + '::text)')
         else if (op === '$regex') parts.push('doc->>' + add(k) + '::text ~ ' + add(x))
+        else if (op === '$ne') parts.push('doc->>' + add(k) + '::text IS DISTINCT FROM ' + add(String(x)))
         else if (ops[op]) {
           const field = '(doc->>' + add(k) + '::text)'
           if (typeof x === 'number') parts.push(field + '::numeric ' + ops[op] + ' ' + add(x))
@@ -176,6 +177,7 @@ const keys = {
   guests: 'id',
   staff: 'id',
   reservations: 'id',
+  loginAttempts: 'username',
 }
 const lookups = [
   ['bookings', 'checkIn'],

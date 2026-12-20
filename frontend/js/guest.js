@@ -7,6 +7,7 @@ function shell() {
   $('#account').textContent = state ? 'Sign Out' : 'Sign In'
   $('#account').dataset.act = state ? 'logout' : 'signin'
   $('#who').textContent = state ? state.user.username : ''
+  $('#password-link').hidden = !state
   document.querySelectorAll('.site-nav [data-value]').forEach((a) => a.classList.toggle('active', a.dataset.value === page))
 }
 function login() {
