@@ -91,6 +91,18 @@ const menuImage = (item) => {
     'Cold Coffee': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Iced_coffee_%28Eiskaffee%29.jpg/500px-Iced_coffee_%28Eiskaffee%29.jpg',
     Lassi: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Salt_lassi.jpg/500px-Salt_lassi.jpg',
     'Mango Lassi': '/assets/mango-lassi.jpg',
+    'Medu Vada': 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Medu_Vada.JPG/500px-Medu_Vada.JPG',
+    'Upma': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/A_photo_of_Upma.jpg/500px-A_photo_of_Upma.jpg',
+    'Tandoori Chicken': 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Chickentandoori.jpg/500px-Chickentandoori.jpg',
+    'Chole Bhature': 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Chole_Bhature_from_Nagpur.JPG/500px-Chole_Bhature_from_Nagpur.JPG',
+    'Mutton Rogan Josh': 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Rogan_Josh_Kashmiri.jpg/500px-Rogan_Josh_Kashmiri.jpg',
+    'Pav Bhaji': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Bambayya_Pav_bhaji.jpg/500px-Bambayya_Pav_bhaji.jpg',
+    'Pani Puri': 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Pani_Puri1.JPG/500px-Pani_Puri1.JPG',
+    'Rasmalai': 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Ras_Malai_2.JPG/500px-Ras_Malai_2.JPG',
+    'Jalebi': 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Basavanagudi_Kadalekai_Parishe_%282025%29_Bangalore_%2886%29.jpg/500px-Basavanagudi_Kadalekai_Parishe_%282025%29_Bangalore_%2886%29.jpg',
+    'Gajar Halwa': 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Cuisine_%28268%29_44.jpg/500px-Cuisine_%28268%29_44.jpg',
+    'Kheer': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Kheer.jpg/500px-Kheer.jpg',
+    'Mint Lassi': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Mint_lassi.jpg/500px-Mint_lassi.jpg',
   }
   if (itemMap[item.name]) {
     const fallback = categoryMap[item.category] || categoryMap.Starters
@@ -364,7 +376,9 @@ function calendar() {
 }
 function catalog() {
   const names = { rooms: 'Room', tables: 'Table', menuItems: 'Item', guests: 'Guest', staff: 'Staff' }
-  const addButton = manager() || page === 'guests' ? btn('+ Add ' + names[page], 'add', 'primary') : ''
+  const addButton =
+    (manager() || page === 'guests' ? btn('+ Add ' + names[page], 'add', 'primary') : '') +
+    (manager() && page === 'menuItems' ? btn('Add sample dishes', 'starter') : '')
   const filter = `<div class="filter-bar">${lookup}${addButton}</div>`
   const groups = {
     rooms: ['room-grid', roomCard],
