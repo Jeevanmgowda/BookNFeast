@@ -10,6 +10,7 @@ async function session(root, fn) {
     p.setDefaultTimeout(5000)
     const errors = []
     p.on('pageerror', (e) => errors.push(e.message))
+    p.on('console', (m) => m.type() === 'error' && /Content Security Policy/i.test(m.text()) && errors.push(m.text()))
     const click = (name) => p.getByRole('button', { name, exact: true }).first().click()
     const see = (t) => p.getByText(t, { exact: true }).first().waitFor()
     const signIn = async (username, password) => {
@@ -62,6 +63,11 @@ async function full(root) {
     await click('Weekly revenue')
     await see('Open Reports')
     await click('Close')
+    await click('Password')
+    await p.locator('#password [name=current]').fill(process.env.BNF_ADMIN_PASSWORD)
+    await p.locator('#password [name=password]').fill(process.env.BNF_ADMIN_PASSWORD)
+    await click('Save password')
+    await see('Password changed')
     for (const [id, item] of Object.entries({
       rooms: '.room-card',
       menu: '.menu-card',

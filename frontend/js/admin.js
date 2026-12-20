@@ -12,6 +12,7 @@ function shell(title) {
   $('#topbar-action').className = 'btn btn-sm ' + (state ? 'btn-secondary' : 'btn-primary')
   $('#topbar-action').dataset.act = state ? 'logout' : 'signin'
   $('#command-btn').disabled = $('#global-search').disabled = !state
+  $('#password-btn').hidden = !state
   $('.user-avatar').textContent = state ? state.user.username[0].toUpperCase() : '?'
   $('.user-name').textContent = state ? state.user.username : 'Staff'
   $('.user-role').textContent = state ? { manager: 'Manager', desk: 'Front desk', service: 'Restaurant' }[role()] : 'Please sign in'
