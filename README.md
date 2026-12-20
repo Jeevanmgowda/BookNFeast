@@ -58,6 +58,12 @@ The guest site is frontend/index.html with js/guest.js. The staff dashboard is f
 
 [database/queries.sql](database/queries.sql) has SQL joins and reports (bookings with guests and rooms, revenue by month, top dishes) that run directly against the booknfeast_live schema.
 
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md) — system diagram, request flow, collections and security controls.
+- [docs/api.md](docs/api.md) — every API route, its auth and body, and the status codes.
+- [docs/security-audit.md](docs/security-audit.md) — the security audit and its findings.
+
 ## Contributing conventions
 
 - **Branches:** `main` is always deployable. Work on `feat/<topic>`, `fix/<topic>` or `docs/<topic>` branches.
