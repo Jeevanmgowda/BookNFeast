@@ -131,6 +131,15 @@ const cookie = (req) =>
     ?.split('; ')
     .find((x) => x.startsWith('bnf='))
     ?.slice(4) || ''
+// Client address for the per-IP sign-in throttle. Behind a proxy (Vercel) the
+// first X-Forwarded-For entry is the caller; locally fall back to the socket.
+const clientIp = (req) =>
+  (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || 'unknown'
+// Per-IP failures allowed before the address is locked, over the same 15-minute
+// window as the per-username limit. Higher than the per-username cap so a single
+// account's lockout still triggers first, while spraying across many usernames
+// from one address is caught.
+const IP_FAIL_LIMIT = 20
 const { identity, state, catalog, availability, edit, remove, history } = require('./operations')
 api.post(
   '/login',
@@ -143,17 +152,28 @@ api.post(
     else {
       const name = clean(username).toLowerCase()
       const attempts = db.collection('loginAttempts')
+      const ipKey = 'ip:' + clientIp(req)
+      const ipTries = await attempts.findOne({ username: ipKey })
+      check(!(ipTries?.until > Date.now()), 'Too many failed sign-ins. Try again in 15 minutes.', 429)
       const tries = await attempts.findOne({ username: name })
       check(!(tries?.until > Date.now()), 'Too many failed sign-ins. Try again in 15 minutes.', 429)
       u = await db.collection('users').findOne({ username: name })
       const ok = u && u.active !== false && typeof password === 'string' && (await bcrypt.compare(password, u.hash))
       if (!ok) {
-        // shortcut: counted per username only, add a per-IP limit if spraying across accounts appears.
-        const count = (tries && !tries.until ? tries.count : 0) + 1
-        const next = { count, until: count >= 5 ? Date.now() + 900000 : null }
-        if (tries) await attempts.updateOne({ username: name }, { $set: next })
-        else await attempts.insertOne({ username: name, ...next })
-      } else if (tries) await attempts.deleteOne({ username: name })
+        // Count failures per username and per client IP, so one address cannot
+        // spray guesses across many accounts. Both share the 15-minute window.
+        const bump = async (key, prev, limit) => {
+          const count = (prev && !prev.until ? prev.count : 0) + 1
+          const next = { count, until: count >= limit ? Date.now() + 900000 : null }
+          if (prev) await attempts.updateOne({ username: key }, { $set: next })
+          else await attempts.insertOne({ username: key, ...next })
+        }
+        await bump(name, tries, 5)
+        await bump(ipKey, ipTries, IP_FAIL_LIMIT)
+      } else {
+        if (tries) await attempts.deleteOne({ username: name })
+        if (ipTries) await attempts.deleteOne({ username: ipKey })
+      }
       check(ok, 'Check username and password', 401)
       // The choice never grants a role: it only has to match the account's own.
       if (portals[portal] && !portals[portal].includes(u.role))

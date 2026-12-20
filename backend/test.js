@@ -205,6 +205,14 @@ async function run() {
     await db.collection('loginAttempts').updateOne({ username: 'visiting' }, { $set: { until: Date.now() - 1 } })
     await liveGuest('login', { username: 'visiting', password: 'local-only-guest' })
     assert.equal(await db.collection('loginAttempts').countDocuments({ username: 'visiting' }), 0)
+    // Per-IP throttle: spraying guesses across many usernames from one address locks that address.
+    await db.collection('loginAttempts').deleteMany({ username: { $regex: '^ip:' } })
+    for (let i = 0; i < 20; i++)
+      await liveGuest('login', { username: 'spray' + i, password: 'wrong-password' }, 401)
+    await liveGuest('login', { username: 'spray-final', password: 'wrong-password' }, 429)
+    assert.equal((await db.collection('loginAttempts').find({ username: { $regex: '^ip:' } }).toArray()).length, 1)
+    // Clear the address lock so the rest of the suite can keep signing in from 127.0.0.1.
+    await db.collection('loginAttempts').deleteMany({ username: { $regex: '^ip:' } })
     console.log('PASS repricing, guest registration, capacity, assistant check-in, checkout, sign-out and failed sign-in lockout')
     const before = await live('state')
     assert.ok(before.report.anomalies.length && before.report.forecast[0].dishes.length)
