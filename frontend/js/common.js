@@ -212,7 +212,7 @@ function settings() {
       'Password',
       `<form id="password" class="stack">${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}${field('New password', 'password', '', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<small class="muted">10 to 72 characters. Saving signs you out on your other devices.</small><button class="btn btn-primary">Save password</button></form>`,
     ) +
-    card('Devices', `<p class="muted">Each sign-in lasts 8 hours. Left an account open on another device? Sign it out here.</p>${btn('Sign out other devices', 'sessions')}`) +
+    card('Devices', `<p class="muted">Sign-ins last 8 hours.</p>${btn('Sign out other devices', 'sessions')}`) +
     (manager() ? card('Staff accounts', `<p class="muted">Rename staff, reset their passwords, or switch accounts off.</p>${btn('Open Staff', 'nav', 'mini', 'staff')}`) : '') +
     '</div>'
   )
@@ -507,6 +507,11 @@ const orderLines = (o) =>
       ? line('<b>Total</b>', '<b>' + money(o.total) + '</b>')
       : ''
 const servedTo = (o) => (o.roomNumber ? 'Room ' + esc(o.roomNumber) + ' · room service' : 'Table ' + esc(o.tableNumber) + (o.owner && o.time ? ' · pre-order for ' + esc(o.time) : ''))
+// Sections animate in only when the page changes, not on every redraw (refresh, basket +/−).
+function entering(name) {
+  app.classList.toggle('enter', app.dataset.page !== name)
+  app.dataset.page = name
+}
 const summaryOf = (d) =>
   Object.entries(d)
     // Internal ids and the bill lines are shown elsewhere (orderLines), not as raw fields.
@@ -523,7 +528,7 @@ function confirmation(r) {
     steps(4) +
     `<section class="card receipt booking-done"><div class="done-mark" aria-hidden="true">✓</div><h2 class="card-title">Reservation confirmed</h2>
     <p>Booking reference <strong>${esc(r.id.slice(0, 8).toUpperCase())}</strong> · ${esc(r.kind === 'both' ? 'Room + dinner' : r.kind === 'room' ? 'Room' : 'Dinner')}</p>
-    <div>${summaryOf(r.data)}</div><small>Saved to your account. Changes and cancellations are in My reservations.</small>
+    <div>${summaryOf(r.data)}</div><small>Change or cancel it in My reservations.</small>
     <div class="flex">${btn('View my reservations', 'nav', 'primary', 'bookings')}${btn('Print confirmation', 'print-now')}</div></section>`
   )
 }
@@ -655,7 +660,7 @@ function reports() {
     chart(r) +
     card(
       'Seven-day outlook',
-      `<p class="muted">Four comparable weekdays · Estimates need sufficient history. Sales forecasts pause if last week was more accurate.</p>
+      `<p class="muted">Based on the last four matching weekdays.</p>
     <div class="scroll"><table><tr><th>Date</th><th>Booked</th><th>Expected rooms</th><th>Hotel</th><th>Dining</th><th>Total</th><th>Suggested special</th></tr>
     ${r.forecast.map((f) => `<tr><td>${fmt(f.date)}</td><td>${f.booked}</td><td>${f.expected ?? 'Pending'}</td><td>${money(f.hotel)}</td><td>${money(f.food)}</td><td>${money(f.food == null || f.hotel == null ? null : f.hotel + f.food)}</td><td>${esc(f.dishes[0]?.name || 'Pending')}</td></tr>`).join('')}</table></div>
     <small>${r.error ? 'Average daily error: ' + money(r.error.model) + ' · Prior weekday baseline: ' + money(r.error.prior) : 'Collect more completed sales to measure forecast accuracy.'}</small>`,
