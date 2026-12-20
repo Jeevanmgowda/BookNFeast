@@ -344,7 +344,7 @@ async function run() {
     console.log('PASS catalog edit and delete rules, 90-day window, older history, activity log')
     if (browser) await require('./browser-test').full(root)
   } finally {
-    server.close()
+    await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
     await close()
     await pg.stop()
   }
