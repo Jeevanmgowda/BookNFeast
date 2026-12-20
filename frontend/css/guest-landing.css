@@ -581,3 +581,52 @@ html[data-mode='dark'] .veg-mark.non-veg {
     opacity: 0;
   }
 }
+
+/* Guest food ordering. */
+.order-cat {
+  margin: 18px 0 6px;
+  font-size: 15px;
+}
+.order-row {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.order-row .dish-photo {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  background-size: cover;
+  background-position: center;
+}
+.order-row b {
+  display: block;
+}
+.qty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qty output {
+  min-width: 1.5em;
+  text-align: center;
+  font-weight: 700;
+}
+.order-bar {
+  position: sticky;
+  /* Sits above the floating Ask Feast button. */
+  bottom: 88px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--accent);
+  z-index: 5;
+}

@@ -225,6 +225,33 @@ async function run() {
     const settle = await service('preview', { kind: 'complete', id: preview.id })
     await service('confirm', { id: settle.id })
     assert.equal((await staff('state')).tables.find((t) => t.id === tableId).status, 'available')
+    // Guests order to their room once checked in; prices come from the menu, and settling touches no table.
+    const diner = client()
+    await diner('login', { register: true, username: 'room-diner', password: 'local-only-diner1' })
+    const tonight = { kind: 'room', party: 1, checkIn: today(), checkOut: add(today(), 1) }
+    const held = await diner('preview', { ...tonight, roomId: (await diner('options', tonight)).rooms[0].id })
+    await diner('confirm', { id: held.id })
+    const dish = before.menuItems[0]
+    const ask = (items, status) => diner('preview', { kind: 'guest-order', bookingId: held.id, items }, status)
+    await ask([{ menuId: dish.id, qty: 1 }], 409)
+    await diner('preview', { kind: 'guest-order', bookingId: preview.id, items: [{ menuId: dish.id, qty: 1 }] }, 404)
+    await service('preview', { kind: 'guest-order', bookingId: held.id, items: [{ menuId: dish.id, qty: 1 }] }, 403)
+    const arrive = await staff('preview', { kind: 'check-in', id: held.id })
+    await staff('confirm', { id: arrive.id })
+    await diner('preview', { kind: 'guest-order', bookingId: held.id, items: [{ menuId: dish.id, qty: 0 }] }, 400)
+    const food = await diner('preview', { kind: 'guest-order', bookingId: held.id, items: [{ menuId: dish.id, qty: 2, price: 1 }] })
+    assert.equal(food.data.subtotal, dish.price * 2)
+    assert.equal(food.data.total, food.data.subtotal + Math.round(food.data.subtotal * 0.05))
+    await diner('confirm', { id: food.id })
+    assert.ok((await service('state')).orders.some((o) => o.id === food.id && o.roomNumber))
+    const floor = JSON.stringify((await staff('state')).tables.map((t) => t.status))
+    const served = await service('preview', { kind: 'complete', id: food.id })
+    await service('confirm', { id: served.id })
+    assert.equal(JSON.stringify((await staff('state')).tables.map((t) => t.status)), floor)
+    assert.equal((await diner('state')).orders.find((o) => o.id === food.id).status, 'completed')
+    // At most 3 guest orders in progress.
+    for (let i = 0; i < 3; i++) await diner('confirm', { id: (await ask([{ menuId: dish.id, qty: 1 }])).id })
+    await diner('preview', { kind: 'guest-order', bookingId: held.id, items: [{ menuId: dish.id, qty: 1 }] }, 409)
     const msg = await live('assistant', { message: 'weekly revenue' })
     assert.equal(msg.engine, 'Built-in')
     assert.ok(
@@ -258,6 +285,11 @@ async function run() {
       global.fetch = original
       process.env.GROQ_API_KEY = ''
     }
+    // Tonight's 8 pm table once 8 pm has passed means tomorrow.
+    const table = await answer('Reserve a table for 4 at 8 pm', before, before.user)
+    const { now } = require('./time')
+    assert.equal(table.fields.checkIn, today() + 'T20:00' > now() ? today() : add(today(), 1))
+    assert.equal(table.fields.time, '20:00')
     console.log('PASS dining, sales, analytics, chat parity, simulated quota fallback and private fields')
     // Catalog edits and deletes, the 90-day state window, older history and the activity log.
     const room = (await live('state')).rooms.find((r) => r.number === '900')

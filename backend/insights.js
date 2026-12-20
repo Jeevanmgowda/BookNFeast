@@ -1,4 +1,4 @@
-const { days, today, add } = require('./time')
+const { days, today, add, now } = require('./time')
 const sum = (a) => a.reduce((s, x) => s + x, 0)
 const mean = (a) => (a.length ? sum(a) / a.length : 0)
 const rank = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1])
@@ -166,7 +166,11 @@ async function answer(text, state, user) {
   const weekday = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].findIndex(
     (w) => q.includes(w),
   )
-  const offset = weekday >= 0 ? (weekday - new Date(t).getUTCDay() + 7) % 7 : q.includes('tomorrow') ? 1 : 0
+  const hour = q.match(/(\d{1,2})(?::00)?\s*pm/)?.[1],
+    time = hour ? String((+hour % 12) + 12) + ':00' : ''
+  // A table asked for at an hour that has passed today (or after the last 21:00 seating) means tomorrow.
+  const late = /dinner|table|dining/.test(q) && !(t + 'T' + (time || '21:00') > now())
+  const offset = weekday >= 0 ? (weekday - new Date(t).getUTCDay() + 7) % 7 : q.includes('tomorrow') || late ? 1 : 0
   const date = add(t, offset),
     row = report?.forecast[offset]
   const result = (message, action, fields) => ({ engine, message, action, fields })
@@ -187,13 +191,12 @@ async function answer(text, state, user) {
     const dinner = /dinner|table|dining/.test(q),
       hotel = /room|stay|hotel/.test(q)
     const party = q.match(/(?:for|party of) (\d+|two|three|four)/)?.[1] || '2'
-    const hour = q.match(/(\d{1,2})(?::00)?\s*pm/)?.[1]
     return result('Check dates, party size and availability before reviewing.', 'book', {
       kind: dinner ? (hotel ? 'both' : 'dinner') : 'room',
       party: { two: 2, three: 3, four: 4 }[party] || Number(party),
       checkIn: date,
       checkOut: add(date, Number(q.match(/(\d+) nights?/)?.[1] || 1)),
-      time: hour ? String((+hour % 12) + 12) + ':00' : '',
+      time,
     })
   }
   if (intent === 'order' && ['service', 'manager'].includes(user.role)) {

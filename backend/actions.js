@@ -110,11 +110,45 @@ async function prepare(db, user, p, s) {
     }
     return { kind, data, slots }
   }
+  // Dishes are priced from the menu on the server; the client only sends ids and quantities.
+  const priced = async (list) => {
+    check(Array.isArray(list) && list.length && list.length <= 50, 'Choose a dish')
+    const items = []
+    for (const i of list) {
+      const m = await get('menuItems', i.menuId)
+      check(m.available, conflict, 409)
+      items.push({ menuId: m.id, name: m.name, qty: number(i.qty), price: m.price })
+    }
+    const subtotal = items.reduce((a, i) => a + i.qty * i.price, 0),
+      tax = Math.round(subtotal * 0.05)
+    return { items, subtotal, tax, total: subtotal + tax }
+  }
+  // Guests order to their room while checked in, or ahead for today's dinner table.
+  if (kind === 'guest-order') {
+    check(user.role === 'guest', 'Access denied', 403)
+    const b = await db.collection('bookings').findOne({ id: clean(p.bookingId), owner: user.id }, { session: s })
+    check(b, 'Choose one of your reservations', 404)
+    const room = b.status === 'checked-in' && b.roomId,
+      table = b.tableId && b.checkIn === today() && b.status === 'confirmed'
+    check(room || table, 'Ordering opens when you are checked in, or on the day of your dinner reservation.', 409)
+    check(
+      (await db.collection('orders').countDocuments({ owner: user.id, status: 'active' }, { session: s })) < 3,
+      'You have 3 orders in progress. Wait for one to be served first.',
+      409,
+    )
+    return {
+      kind,
+      data: {
+        bookingId: b.id,
+        ...(room ? { roomNumber: b.roomNumber } : { tableNumber: b.tableNumber, time: b.time }),
+        ...(await priced(p.items)),
+      },
+    }
+  }
   if (kind === 'order') {
     check(food, 'Access denied', 403)
     const table = await get('tables', p.tableId)
     check(table.status === 'available', conflict, 409)
-    check(Array.isArray(p.items) && p.items.length && p.items.length <= 50, 'Choose a dish')
     const booking = p.reservationId ? await get('reservations', p.reservationId) : null
     if (booking)
       check(
@@ -122,24 +156,13 @@ async function prepare(db, user, p, s) {
         'Review the seating again',
         409,
       )
-    const items = []
-    for (const i of p.items) {
-      const m = await get('menuItems', i.menuId)
-      check(m.available, conflict, 409)
-      items.push({ menuId: m.id, name: m.name, qty: number(i.qty), price: m.price })
-    }
-    const subtotal = items.reduce((a, i) => a + i.qty * i.price, 0),
-      tax = Math.round(subtotal * 0.05)
     return {
       kind,
       data: {
         reservationId: booking?.id || null,
         tableId: table.id,
         tableNumber: table.number,
-        items,
-        subtotal,
-        tax,
-        total: subtotal + tax,
+        ...(await priced(p.items)),
       },
     }
   }
@@ -147,7 +170,18 @@ async function prepare(db, user, p, s) {
     check(food, 'Access denied', 403)
     const o = await get('orders', p.id)
     check(o.status === 'active', conflict, 409)
-    return { kind, data: { id: o.id, tableId: o.tableId, tableNumber: o.tableNumber, total: o.total } }
+    // Guest orders never hold a table; staff orders free theirs when the bill is settled.
+    return {
+      kind,
+      data: {
+        id: o.id,
+        tableId: o.owner ? null : o.tableId,
+        tableNumber: o.tableNumber ?? null,
+        roomNumber: o.roomNumber ?? null,
+        reservationId: o.reservationId || null,
+        total: o.total,
+      },
+    }
   }
   check(hotel, 'Access denied', 403)
   check(['check-in', 'check-out', 'cancel'].includes(kind))
@@ -213,9 +247,16 @@ async function save(db, user, draft, s) {
         .updateOne({ id: data.reservationId, kind: 'dinner' }, { $set: { status: 'seated' } }, { session: s })
     }
     await insert('orders', { ...data, id, createdAt, status: 'active' })
+  } else if (kind === 'guest-order') {
+    await insert('orders', { ...data, id, owner: user.id, createdAt, status: 'active' })
   } else if (kind === 'complete') {
     await update('orders', { id: data.id, status: 'active' }, { status: 'completed', completedAt: createdAt })
-    await update('tables', { id: data.tableId }, { status: 'available' })
+    if (data.tableId) await update('tables', { id: data.tableId }, { status: 'available' })
+    // The seating is over once its bill is paid.
+    if (data.reservationId) {
+      await db.collection('reservations').updateOne({ id: data.reservationId, status: 'seated' }, { $set: { status: 'completed' } }, { session: s })
+      await db.collection('bookings').updateOne({ id: data.reservationId, status: 'seated' }, { $set: { status: 'completed' } }, { session: s })
+    }
   } else {
     const patch =
       kind === 'check-in'
@@ -235,7 +276,7 @@ async function save(db, user, draft, s) {
         .collection('claims')
         .deleteMany({ bookingId: data.id, slot: { $regex: ':\\d{4}-\\d{2}-\\d{2}$' } }, { session: s })
   }
-  const summary = data.guestName || (data.tableNumber ? 'Table ' + data.tableNumber : '')
+  const summary = data.guestName || (data.roomNumber ? 'Room ' + data.roomNumber : data.tableNumber ? 'Table ' + data.tableNumber : '')
   await insert('activity', { id, kind, actor: user.id, actorName: user.username, summary, createdAt, outcome: 'approved' })
   await update('drafts', { id }, { saved: true })
 }

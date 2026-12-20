@@ -4,6 +4,8 @@ let pub = { rooms: [], menu: [] },
   pending = 'home',
   dish = 'All',
   dishQuery = '',
+  // Guest food basket: { menuId: qty }.
+  basket = {},
   vegOnly = false,
   slide = 0,
   slideTimer
@@ -55,7 +57,7 @@ const venue = {
     ['Do I need an account?', 'Yes, a free guest account, so you can see and change your reservations later.'],
   ],
 }
-const allowed = () => (state ? ['home', 'book', 'bookings', 'settings'] : ['home'])
+const allowed = () => (state ? ['home', 'book', 'bookings', 'order', 'settings'] : ['home'])
 function shell() {
   $('#account').textContent = state ? 'Sign Out' : 'Sign In'
   $('#account').dataset.act = state ? 'logout' : 'signin'
@@ -98,7 +100,7 @@ function render(next) {
 }
 function draw() {
   shell()
-  app.innerHTML = `<div class="stack"><div class="error" role="alert"></div>${{ home, book, bookings, settings }[page]()}</div>`
+  app.innerHTML = `<div class="stack"><div class="error" role="alert"></div>${{ home, book, bookings, order, settings }[page]()}</div>`
   window.scrollTo(0, 0)
   if (page === 'home') showSlide(slide), autoplay(true)
   else autoplay(false)
@@ -166,6 +168,61 @@ function dishes() {
     })
     .join('')
 }
+// Where a guest can order: their room while checked in, or today's dinner table.
+const servePoints = () =>
+  state.bookings.filter((b) => (b.status === 'checked-in' && b.roomId) || (b.tableId && b.checkIn === state.today && b.status === 'confirmed'))
+function order() {
+  const points = servePoints()
+  const mine = (state.orders || []).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const history = card(
+    'Your food orders',
+    list(mine, (o) =>
+      line(
+        `<b>${servedTo(o)} · ${money(o.total)}</b><small>${o.items.map((i) => esc(i.name) + ' × ' + i.qty).join(', ')}</small>`,
+        tag(o.status === 'completed' ? 'Served · paid' : 'Being prepared') + btn(o.status === 'completed' ? 'Receipt' : 'View', 'receipt', 'mini', o.id),
+      ),
+    ),
+  )
+  if (!points.length)
+    return (
+      card(
+        'Order food',
+        '<p>Room service opens once you are checked in. With a dinner table booked for today, you can also order ahead for it.</p>' +
+          `<div class="flex">${btn('Book a stay or table', 'nav', 'primary', 'book')}${btn('See the menu', 'jump', '', 'dining')}</div>`,
+      ) + history
+    )
+  const chosen = Object.entries(basket).filter(([, q]) => q > 0)
+  const dish = (id) => state.menuItems.find((m) => m.id === id)
+  const subtotal = chosen.reduce((n, [id, q]) => n + (dish(id)?.price || 0) * q, 0)
+  const cats = [...new Set(state.menuItems.map((m) => m.category))]
+  return (
+    card(
+      'Order food',
+      `<p class="muted">Pick dishes below. 5% GST is added when you review the order.</p>${select(
+        'Deliver to',
+        'bookingId',
+        points.map((b) => [b.id, b.status === 'checked-in' ? 'Room ' + b.roomNumber + ' · room service' : 'Table ' + b.tableNumber + ' at ' + b.time + ' today']),
+      )}` +
+        cats
+          .map(
+            (c) =>
+              `<h3 class="order-cat">${esc(c)}</h3>` +
+              state.menuItems
+                .filter((m) => m.category === c)
+                .map((m) => {
+                  const q = basket[m.id] || 0
+                  return `<div class="order-row"><span class="dish-photo" style="background-image:url('${menuImage(m).primary}'), url('${menuImage(m).fallback}')"></span><div><b>${vegMark(m)}${esc(m.name)}</b><small class="muted">${money(m.price)}</small></div><div class="qty">${q ? btn('−', 'basket', 'mini', m.id + ':-1') + `<output aria-label="Quantity of ${esc(m.name)}">${q}</output>` : ''}${btn(q ? '+' : 'Add', 'basket', 'mini', m.id + ':1')}</div></div>`
+                })
+                .join(''),
+          )
+          .join(''),
+    ) +
+    (chosen.length
+      ? `<div class="order-bar"><span>${((n) => n + (n === 1 ? ' item' : ' items'))(chosen.reduce((n, [, q]) => n + q, 0))} · ${money(subtotal)} + GST</span>${btn('Review order', 'guest-order', 'primary')}</div>`
+      : '') +
+    history
+  )
+}
 function jump(id) {
   if (page !== 'home') render('home')
   $('.site-header').classList.remove('open')
@@ -185,6 +242,21 @@ function siteAction(k, v) {
     return
   }
   if (k === 'jump') return jump(v)
+  if (k === 'basket') {
+    const [id, d] = v.split(':')
+    basket[id] = Math.min(20, Math.max(0, (basket[id] || 0) + Number(d)))
+    const y = window.scrollY
+    draw()
+    return window.scrollTo(0, y)
+  }
+  if (k === 'guest-order')
+    return draft({ kind: 'guest-order', bookingId: $('[name=bookingId]').value, items: Object.entries(basket).filter(([, q]) => q > 0).map(([menuId, qty]) => ({ menuId, qty })) })
+  if (k === 'order-dish') {
+    // From the dish popup: add one and open the order page.
+    const m = state.menuItems.find((x) => x.name === v)
+    if (m) basket[m.id] = (basket[m.id] || 0) + 1
+    return render('order')
+  }
   if (k === 'veg-only' || (k === 'chat-go' && v === 'veg')) {
     vegOnly = k === 'veg-only' ? !vegOnly : true
     if (k === 'chat-go') jump('dining')
@@ -216,7 +288,7 @@ function siteAction(k, v) {
     const { primary, fallback } = menuImage(m)
     return dialog(
       m.name,
-      `<span class="detail-photo dish-photo" style="background-image:url('${primary}'), url('${fallback}')" role="img" aria-label="${esc(m.name)}"></span>${m.description ? `<p>${esc(m.description)}</p>` : ''}${line('Category', esc(m.category))}${line('Price', money(m.price))}${m.veg == null ? '' : line('Diet', vegMark(m) + (m.veg ? 'Vegetarian' : 'Non-vegetarian'))}<div class="flex">${btn('Reserve a table', 'hero-book', 'primary', 'dinner')}${btn('Close', 'close')}</div>`,
+      `<span class="detail-photo dish-photo" style="background-image:url('${primary}'), url('${fallback}')" role="img" aria-label="${esc(m.name)}"></span>${m.description ? `<p>${esc(m.description)}</p>` : ''}${line('Category', esc(m.category))}${line('Price', money(m.price))}${m.veg == null ? '' : line('Diet', vegMark(m) + (m.veg ? 'Vegetarian' : 'Non-vegetarian'))}<div class="flex">${state && servePoints().length ? btn('Add to my order', 'order-dish', 'primary', m.name) : btn('Reserve a table', 'hero-book', 'primary', 'dinner')}${btn('Close', 'close')}</div>`,
     )
   }
   if (k === 'quick-room') {
