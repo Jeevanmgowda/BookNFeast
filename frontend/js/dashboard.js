@@ -6,12 +6,12 @@ let revenueChart = null;
 let occupancyChart = null;
 
 function renderDashboard(container) {
-  const rooms    = DB.getAll('rooms');
-  const bookings = DB.getAll('bookings');
-  const orders   = DB.getAll('orders');
-  const guests   = DB.getAll('guests');
-  const staff    = DB.getAll('staff');
-  const menu     = DB.getAll('menuItems');
+  const rooms    = records('rooms');
+  const bookings = records('bookings');
+  const orders   = records('orders');
+  const guests   = records('guests');
+  const staff    = records('staff');
+  const menu     = records('menuItems');
 
   const totalRooms    = rooms.length;
   const occupiedRooms = rooms.filter(r => r.status === 'occupied').length;
@@ -29,7 +29,7 @@ function renderDashboard(container) {
   const totalRevenue = hotelRevenue + restRevenue;
   const activeOrders = orders.filter(o => o.status === 'active').length;
   const todayBookings = bookings.filter(b => {
-    return b.createdAt && b.createdAt.slice(0, 10) === new Date().toISOString().slice(0, 10);
+    return b.createdAt && b.createdAt.slice(0, 10) === state.today;
   }).length;
   const snapshot = getOperationalSnapshot();
   const completedOrders = orders.filter(o => o.status === 'completed').length;
@@ -65,15 +65,15 @@ function renderDashboard(container) {
     <div class="page-hero" style="background-image:url('https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1800&q=80');">
       <div class="hero-content">
         <div class="hero-eyebrow">Hotel & Restaurant Overview</div>
-        <div class="hero-title">Welcome back, Admin</div>
+        <div class="hero-title">Welcome back, ${esc(state.user.username)}</div>
         <div class="hero-text">Track occupancy, bookings, and dining performance in real time with a unified command center.</div>
         <div class="hero-actions">
-          <button class="btn btn-primary btn-sm hero-action" data-page="bookings">+ New Booking</button>
+          <button class="btn btn-primary btn-sm hero-action" data-page="book">+ New Booking</button>
           <button class="btn btn-secondary btn-sm hero-action" data-page="reports">View Reports</button>
         </div>
         <div class="hero-highlights">
           <div class="hero-chip">${occupancyPct}% Rooms Occupied</div>
-          <div class="hero-chip">${formatCurrency(totalRevenue)} Revenue</div>
+          <div class="hero-chip">${money(totalRevenue)} Revenue</div>
           <div class="hero-chip">${activeOrders} Active Orders</div>
         </div>
       </div>
@@ -83,7 +83,7 @@ function renderDashboard(container) {
     <div class="stats-grid">
       <div class="stat-card gold">
         <div class="stat-icon">💰</div>
-        <div class="stat-value">${formatCurrency(totalRevenue)}</div>
+        <div class="stat-value">${money(totalRevenue)}</div>
         <div class="stat-label">Total Revenue</div>
         <div class="stat-change up">↑ Hotel + Restaurant</div>
       </div>
@@ -152,12 +152,12 @@ function renderDashboard(container) {
           <div class="revenue-mix">
             <div class="mix-row">
               <span>Hotel revenue</span>
-              <strong>${formatCurrency(hotelRevenue)}</strong>
+              <strong>${money(hotelRevenue)}</strong>
             </div>
             <div class="mix-bar"><span style="width:${hotelMix}%"></span></div>
             <div class="mix-row">
               <span>Restaurant revenue</span>
-              <strong>${formatCurrency(restRevenue)}</strong>
+              <strong>${money(restRevenue)}</strong>
             </div>
             <div class="mix-bar restaurant"><span style="width:${restaurantMix}%"></span></div>
             <div class="mix-note">${completedOrders} completed orders · ${activeBookings} active bookings</div>
@@ -183,7 +183,7 @@ function renderDashboard(container) {
             return `
               <div class="floor-row">
                 <div class="floor-meta">
-                  <strong>Floor ${floor}</strong>
+                  <strong>Floor ${esc(floor)}</strong>
                   <span>${occupied}/${floorRooms.length} occupied · ${blocked} blocked</span>
                 </div>
                 <div class="floor-meter"><span style="width:${pct}%"></span></div>
@@ -226,7 +226,7 @@ function renderDashboard(container) {
 function renderActivityFeed() {
   const feed = document.getElementById('activity-feed');
   if (!feed) return;
-  const activities = DB.getAll('activity').slice(0, 8);
+  const activities = records('activity').slice(0, 8);
   if (!activities.length) {
     feed.innerHTML = emptyState('📋', 'No activity yet', 'Activity will appear here');
     return;
@@ -235,8 +235,8 @@ function renderActivityFeed() {
     <div class="activity-item">
       <div class="activity-dot ${a.type || 'blue'}"></div>
       <div style="flex:1;">
-        <div>${a.message}</div>
-        <div class="activity-time">${formatDateTime(a.time)}</div>
+        <div>${esc(a.kind)} approved</div>
+        <div class="activity-time">${esc(a.createdAt.slice(0,16).replace("T"," "))}</div>
       </div>
     </div>
   `).join('');
@@ -245,9 +245,9 @@ function renderActivityFeed() {
 function renderUpcomingCheckins(bookings, rooms) {
   const el = document.getElementById('upcoming-checkins');
   if (!el) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = state.today;
   const upcoming = bookings
-    .filter(b => b.checkIn >= today && (b.status === 'confirmed' || b.status === 'checked-in'))
+    .filter(b => b.roomId && b.checkIn >= today && b.status === 'confirmed')
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
     .slice(0, 6);
 
@@ -259,12 +259,12 @@ function renderUpcomingCheckins(bookings, rooms) {
     upcoming.map(b => `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.85rem;">
         <div>
-          <div style="font-weight:600;">${b.guestName}</div>
-          <div style="color:var(--text-muted);font-size:0.77rem;">Room ${b.roomNumber} · ${b.nights} nights</div>
+          <div style="font-weight:600;">${esc(b.guestName)}</div>
+          <div style="color:var(--text-muted);font-size:0.77rem;">Room ${esc(b.roomNumber)} · ${(Date.parse(b.checkOut)-Date.parse(b.checkIn))/86400000} nights</div>
         </div>
         <div style="text-align:right;">
-          <div style="color:var(--gold);font-weight:600;">${formatDate(b.checkIn)}</div>
-          ${statusBadge(b.status)}
+          <div style="color:var(--gold);font-weight:600;">${fmt(b.checkIn)}</div>
+          ${tag(b.status)}
         </div>
       </div>
     `).join('') + `</div>`;
@@ -275,14 +275,13 @@ function initCharts(rooms, bookings, orders) {
   if (revenueChart) { revenueChart.destroy(); revenueChart = null; }
   if (occupancyChart) { occupancyChart.destroy(); occupancyChart = null; }
 
-  // Revenue — last 7 days (mock trend based on seeded data)
-  const days = [];
-  const revenueData = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    days.push(d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' }));
-    revenueData.push(Math.floor(3000 + Math.random() * 12000));
+  const recent = state.report.recent;
+  const days = recent.map(row => fmt(row.date));
+  const revenueData = recent.map(row => row.total);
+  if (!window.Chart) {
+    document.getElementById('revenue-chart').parentElement.innerHTML = chart(state.report);
+    document.getElementById('occupancy-chart').parentElement.textContent = rooms.filter(r => r.status === 'occupied').length + ' occupied / ' + rooms.length;
+    return;
   }
 
   const rCtx = document.getElementById('revenue-chart');
@@ -304,6 +303,7 @@ function initCharts(rooms, bookings, orders) {
       },
       options: {
         responsive: true, maintainAspectRatio: false,
+        onClick: (_, points) => { if (points.length) action('sales', recent[points[0].index].date); },
         plugins: { legend: { display: false } },
         scales: {
           x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 11 } } },
