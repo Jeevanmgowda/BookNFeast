@@ -70,4 +70,4 @@ The guest site is frontend/index.html with js/guest.js. The staff dashboard is f
 - **Pull requests:** every change reaches `main` through a PR that passes the `test` workflow and gets one teammate's review.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
 - **Tags:** each release on `main` is tagged `vMAJOR.MINOR.PATCH`.
-- **Deploys:** production deploys are built from a commit on `main` on GitHub, never from a local folder, so every deploy maps to a commit.
+- **Deploys:** production deploys are built from a commit on `main` on GitHub, never from a local folder, so every deploy maps to a commit. Vercel is linked to this repository: every push to `main` deploys to production automatically, and pull requests get a preview link.
