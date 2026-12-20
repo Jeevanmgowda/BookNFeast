@@ -59,6 +59,7 @@ const pages = {
   guests: 'Guests',
   staff: 'Staff',
   reports: 'Reports',
+  activity: 'Activity log',
 }
 async function api(path, body) {
   const r = await fetch('/api/' + path, {
@@ -140,7 +141,8 @@ function bookings() {
       recordTable(
         ['Guest', 'Room', 'Check-in', 'Check-out', 'Dining', 'Amount', 'Status', 'Actions'],
         rows.map((b) => stay(b, true)),
-      )
+      ) +
+      older('bookings')
     )
   return (
     lookup +
@@ -223,10 +225,10 @@ function catalog() {
     counts +
     filter +
     recordTable(
-      team ? columns.concat('status', 'account') : columns,
+      team ? columns.concat('status', 'account') : columns.concat('actions'),
       people.map((x) => {
         const cells = columns.map((c) => esc(c === 'salary' && x[c] ? money(x[c]) : x[c] || '—'))
-        if (!team) return cells
+        if (!team) return cells.concat(manage(x))
         const off = x.active === false
         return cells.concat(
           off ? tag('inactive') : tag('active'),
@@ -238,6 +240,17 @@ function catalog() {
     )
   )
 }
+// Edit and delete buttons for managers (and front desk on guests).
+const manage = (x) =>
+  manager() || (role() === 'desk' && page === 'guests') ? btn('Edit', 'edit', 'mini', x.id) + btn('Delete', 'delete', 'mini', x.id) : ''
+const editFields = {
+  rooms: [['type', 'Type'], ['capacity', 'Capacity'], ['pricePerNight', 'Nightly price']],
+  tables: [['section', 'Section'], ['capacity', 'Capacity']],
+  menuItems: [['category', 'Category'], ['price', 'Price']],
+  guests: [['name', 'Name'], ['phone', 'Phone']],
+}
+// "Load older" button for records outside the 90-day window.
+const older = (kind) => `<div class="flex">${btn('Load older ' + (kind === 'bookings' ? 'bookings' : 'entries'), 'older', 'mini', kind)}<small class="muted">Showing records since ${fmt(state.since)} and newer loaded pages.</small></div>`
 function recordTable(headers, rows) {
   return `<div class="card records"><div class="table-wrapper"><table><thead><tr>${headers.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>${rows.map((cells) => '<tr>' + cells.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('')}</tbody></table>${rows.length ? '' : empty}</div></div>`
 }
@@ -495,6 +508,35 @@ async function action(k, v) {
         'Reset staff password',
         `<form id="reset" class="stack"><input type="hidden" name="userId" value="${esc(v)}">${field('New password', 'password', '', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<small>The account is signed out everywhere. Share the new password in person.</small><button class="btn btn-primary">Reset password</button></form>`,
       )
+    case 'edit': {
+      const x = state[page].find((y) => y.id === v)
+      return dialog(
+        'Edit ' + (x.name || x.number),
+        `<form id="edit" class="stack"><input type="hidden" name="record" value="${esc(v)}">${editFields[page]
+          .map(([k, label]) => field(label, k, x[k], /price|capacity/i.test(k) ? 'number' : 'text'))
+          .join('')}<button class="btn btn-primary">Save changes</button></form>`,
+      )
+    }
+    case 'delete': {
+      const x = state[page].find((y) => y.id === v)
+      return dialog(
+        'Delete ' + (x.name || x.number) + '?',
+        `<p>This removes it for good. Past bookings and bills keep their copy of the details.</p><div class="flex">${btn('Delete permanently', 'delete-confirm', 'primary', v)}${btn('Keep it', 'close')}</div>`,
+      )
+    }
+    case 'delete-confirm':
+      await api('catalog/delete', { collection: page, id: v })
+      modal.close()
+      notice('Deleted')
+      return refresh()
+    case 'older': {
+      const key = v === 'bookings' ? 'checkIn' : 'createdAt'
+      const before = state[v].reduce((m, x) => (x[key] && x[key] < m ? x[key] : m), v === 'bookings' ? state.since : 'z')
+      const rows = await api('history', { kind: v, before })
+      if (!rows.length) return notice('No older records')
+      state[v].push(...rows)
+      return render(page)
+    }
     case 'staff-toggle': {
       const x = state.staff.find((y) => y.userId === v)
       await api('staff', { action: x.active === false ? 'activate' : 'deactivate', userId: v })
@@ -586,6 +628,13 @@ async function submit(form) {
       await api('password', f)
       modal.close()
       return notice('Password changed')
+    case 'edit': {
+      // The field is not called "id": a control named id would shadow form.id.
+      const { record, ...changes } = f
+      await api('catalog/edit', { collection: page, id: record, ...changes })
+      modal.close()
+      return refresh()
+    }
     case 'reset':
       await api('staff', { action: 'reset', ...f })
       modal.close()
