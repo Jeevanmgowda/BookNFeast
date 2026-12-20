@@ -89,7 +89,8 @@ function setupChecklist() {
             btn(state[k].length ? 'Add more' : 'Add', 'setup', state[k].length ? 'mini' : 'primary mini', k),
           ),
         )
-        .join(''),
+        .join('') +
+      `<div class="flex">${btn('Add standard catalog', 'starter', 'mini')}<small class="muted">15 rooms, 20 tables and 28 dishes. Skips anything you have already added.</small></div>`,
     'setup-checklist',
   )
 }
@@ -106,7 +107,11 @@ function serviceDashboard() {
   return `<div class="stats">${metric('Tables free', t.filter((x) => x.status === 'available').length, 'of ' + t.length, true)}${metric('Active orders', state.orders.filter((o) => o.status === 'active').length, 'Open bills')}${metric('Seatings today', state.reservations.filter((r) => r.status === 'confirmed' && r.date === state.today).length, 'Confirmed')}${metric('Dishes', state.menuItems.filter((m) => m.available).length, 'Available')}</div>
   <div class="table-grid">${list(t, tableCard)}</div>${tableView()}${orders()}`
 }
-function siteAction(k, v) {
+async function siteAction(k, v) {
+  if (k === 'starter') {
+    await api('catalog', { collection: 'starter' })
+    return refresh()
+  }
   if (k === 'setup') {
     render(v)
     return catalogForm()
