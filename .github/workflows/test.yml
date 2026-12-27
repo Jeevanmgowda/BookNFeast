@@ -3,9 +3,18 @@ on:
   push:
     branches: [main]
   pull_request:
+# One run per branch: a new push cancels the run it replaces.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LOG_LEVEL: error
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,6 +23,15 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm --prefix backend ci
-      # The install rebuilds css/guest.css and js/chart.umd.js; the committed copies must match.
+      # The install rebuilds css/guest.css, css/admin.css, js/chart.umd.js and the ?v= asset
+      # versions in the two pages; the committed copies must match.
       - run: git diff --exit-code -- frontend
-      - run: npm test
+      # Known vulnerabilities (high or critical) in what production runs.
+      - run: npm run audit
+      - run: npm run test:unit
+      - run: node backend/test.js
+      - run: npm run test:features
+      # Browser tests in the Chrome that GitHub's Ubuntu runners include.
+      - run: npm run test:browser
+        env:
+          BROWSER_CHANNEL: chrome

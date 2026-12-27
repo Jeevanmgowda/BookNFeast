@@ -123,7 +123,8 @@ app.get(
     const db = await ready()
     // Rooms in maintenance are not bookable, so they must not set the public
     // "from" price or appear as an available room type.
-    const rooms = await db.collection('rooms').find({ status: { $ne: 'maintenance' } }).toArray()
+    // The two lists are independent: one round trip to the database, not two.
+    const [rooms, menu] = await Promise.all([db.collection('rooms').find({ status: { $ne: 'maintenance' } }).toArray(), db.collection('menuItems').find({ available: true }).toArray()])
     const types = {}
     for (const r of rooms) {
       const t = (types[r.type] ||= { type: r.type, from: r.pricePerNight, capacity: r.capacity, rooms: 0, amenities: r.amenities || '' })
@@ -131,7 +132,6 @@ app.get(
       t.capacity = Math.max(t.capacity, r.capacity)
       t.rooms++
     }
-    const menu = await db.collection('menuItems').find({ available: true }).toArray()
     return {
       features: { signup: config.flag('signup'), guestOrdering: config.flag('guest-ordering') },
       rooms: Object.values(types).sort((a, b) => a.from - b.from),

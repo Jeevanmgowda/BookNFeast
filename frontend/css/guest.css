@@ -1931,10 +1931,14 @@ body.guest-site {
 }
 .reveal button {
   position: absolute;
-  right: 10px;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
   font-weight: 600;
+  /* A full-height hit area (at least 44 x 36 px) for fingers, without changing how it looks. */
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 6px;
 }
 dialog.modal .modal-footer .btn-primary {
   flex: 1;

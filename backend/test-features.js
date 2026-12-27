@@ -134,7 +134,8 @@ test('state requires the X-BNF header', async () => {
 
 test('public listing exposes room types and menu only', async () => {
   const pub = await (await fetch(root + '/api/public')).json()
-  assert.deepEqual(Object.keys(pub), ['rooms', 'menu'])
+  assert.deepEqual(Object.keys(pub), ['features', 'rooms', 'menu'])
+  assert.deepEqual(Object.keys(pub.features), ['signup', 'guestOrdering'])
   assert.ok(pub.rooms.length > 0)
   assert.ok(pub.menu.length > 0)
   assert.ok(pub.rooms.every((r) => typeof r.from === 'number' && r.from > 0))
@@ -543,8 +544,9 @@ test('a guest cannot book a room that is already held', async () => {
     checkIn: held.checkIn,
     checkOut: held.checkOut,
     roomId: held.roomId,
-  })
-  await guestB('confirm', { id: p.id }, 409)
+  }, 409)
+  // The review step already refuses a room that is held, so there is nothing to confirm.
+  assert.match(p.error, /Availability changed/)
 })
 
 test('a guest booking is owned by that guest', async () => {
@@ -625,7 +627,8 @@ test('guests cannot open staff orders', async () => {
 })
 
 test('guest ordering requires a checked-in stay or today dinner', async () => {
-  await guestB('preview', { kind: 'guest-order', bookingId: 'no-such-booking', items: [] }, 409)
+  // A booking that is not the guest's own is not found (404), before any ordering rule applies.
+  await guestB('preview', { kind: 'guest-order', bookingId: 'no-such-booking', items: [] }, 404)
 })
 
 test('desk staff cannot settle bills', async () => {
@@ -795,7 +798,8 @@ test('desk search does not include menu items or orders', async () => {
 })
 
 test('search caps each group at the limit', async () => {
-  const r = await admin('search', { q: 'a' })
+  // Search needs at least two characters; 'an' still matches many records.
+  const r = await admin('search', { q: 'an' })
   const { LIMIT } = require('./search')
   for (const list of Object.values(r.groups)) assert.ok(list.length <= LIMIT)
 })
@@ -852,14 +856,16 @@ test('insights forecast is null-safe when history is thin', async () => {
 test('assistant classify only sends allow-listed words', async () => {
   const { answer } = require('./insights')
   const original = global.fetch
+  // Load the state before replacing fetch: this test's own API calls use fetch too.
+  const s = await admin('state')
   try {
     process.env.GROQ_API_KEY = 'test-placeholder'
     let payload = ''
     global.fetch = async (url, opts) => {
       payload = opts.body
-      return { ok: false, status: 429 }
+      // A real fetch response always has headers; the assistant reads the rate-limit ones.
+      return { ok: false, status: 429, headers: new Headers() }
     }
-    const s = await admin('state')
     await answer('Book a room for Priya 9988112233', s, s.user)
     assert.ok(payload && !payload.includes('Priya') && !payload.includes('9988112233'))
   } finally {

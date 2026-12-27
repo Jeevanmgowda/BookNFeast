@@ -267,4 +267,5 @@ async function initialize() {
   }
   await db.command()
 }
-module.exports = { getDb, initialize, close }
+// where() is exported for the unit tests (test-unit.js).
+module.exports = { getDb, initialize, close, where }

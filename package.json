@@ -8,9 +8,13 @@
     "build": "npm run install:backend",
     "start": "npm --prefix backend start",
     "dev": "node backend/dev.js",
-    "test": "node backend/test.js",
+    "test": "node --test backend/test-unit.js && node backend/test.js",
     "test:browser": "node backend/test.js --browser",
-    "db:init": "npm --prefix backend run db:init"
+    "db:init": "npm --prefix backend run db:init",
+    "test:unit": "node --test backend/test-unit.js",
+    "test:features": "node backend/test-features.js",
+    "test:all": "npm test && npm run test:features && npm run test:browser",
+    "audit": "npm --prefix backend audit --omit=dev --audit-level=high"
   },
   "engines": {
     "node": ">=18"
