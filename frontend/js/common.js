@@ -238,7 +238,7 @@ function twoFactorCard(u) {
   return card(
     'Two-step sign-in',
     u.twoFactor
-      ? `<p><span class="tag tag-success">On</span> Signing in asks for a code from your authenticator app.</p>
+      ? `<p><span class="badge badge-green">On</span> Signing in asks for a code from your authenticator app.</p>
         <form id="tf-disable" class="stack">${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}${field('Code or recovery code', 'code', '', 'text', 'autocomplete="one-time-code" inputmode="numeric" maxlength="11"')}<button class="btn">Turn off two-step sign-in</button></form>`
       : `<p class="muted">Add a second step to signing in: a 6-digit code from an authenticator app such as Google Authenticator, Microsoft Authenticator or 1Password.${u.role === 'guest' ? '' : ' Recommended for staff and manager accounts.'}</p>
         <form id="tf-setup" class="stack">${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}<button class="btn btn-primary">Set up two-step sign-in</button></form>`,
