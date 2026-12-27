@@ -9,7 +9,7 @@ Responses are JSON. Errors use `{ "error": "message" }` with the HTTP status sho
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/api/health` | none | Liveness, no database call. `{ ok: true, service: "booknfeast" }`; 503 with `ok: false` when a setting is malformed |
-| GET | `/api/ready` | none | Readiness for uptime monitors: `{ ready, database: "up" \| "down", schema, ms, stage }`. 503 when the database is down or not initialized. No data |
+| GET | `/api/ready` | none | Readiness for uptime monitors: `{ ready, database: "up" \| "down", schema, branch: { id, source }, ms, stage }`. `branch.id` is a one-way hash of the connected Neon branch (`source: "neon-timeline"`) or, off Neon, of the cluster (`"system-identifier"`); preview and production must differ. 503 when the database is down or not initialized. No data |
 | GET | `/api/capabilities` | none | `{ database, cloud, setup, features }` — whether Postgres and Groq are configured, whether setup is still needed, and the feature flags |
 | GET | `/api/public` | none | `{ features: { signup, guestOrdering }, rooms, menu }`: room types (with `from` price) and available menu items. Nothing personal |
 | POST | `/api/client-error` | header only | `{ message, source, line, stack, page }` from the browser's error handler; written to the server log. 20 per address per 15 minutes, then `{ ok: false }` |

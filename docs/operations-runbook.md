@@ -329,7 +329,11 @@ To switch one feature off without a rollback, set `BNF_FLAGS` (for example `gues
 | BNF_FLAGS | no | Kill switches |
 | LOG_LEVEL | no | Log detail |
 
-Set each variable for **Production** and **Preview** separately. Preview deployments must not use the production database: give Preview its own `DATABASE_URL` (a Neon branch, or the Neon integration's per-preview branches), or test data from every pull request lands in live bookings.
+**Staging (preview) database.** The Neon integration creates a database branch named `preview/<git-branch>` for each Git branch that gets a preview deployment, copied from production's data at that moment, and injects its credentials into the preview at deploy time. They are not shown in Vercel's environment variable list, which shows only the shared Production values. Later previews of the same Git branch reuse its database branch.
+
+To confirm a preview is isolated, open `/api/ready` on production and on the preview (preview URLs need you to be signed in to Vercel). Compare `branch.id`: they must differ, and `branch.source` must be `neon-timeline`. If they match, the preview is writing to production. Check Vercel → Storage → the Neon database → Projects → BookNFeast → *Update Project Connection*, and select Preview under *Create database branch for deployment*.
+
+Preview branches hold copies of real guest data: keep preview URLs private, and delete old `preview/*` branches in the Neon Console when their pull requests close.
 
 ## 10. Environment variables
 

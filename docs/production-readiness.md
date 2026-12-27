@@ -1,6 +1,6 @@
 # BookNFeast production-readiness review
 
-Date: 2026-12-27. Scope: the whole repository on branch `claude/charming-pasteur-6n2sia` (main at `27bce30` plus the receipt-printing fix), the live site's response headers, and the Vercel project's environment variable *targets* (names and environments only; no values were read). This builds on [security-audit.md](security-audit.md) (2026-12-20), whose six fixes are still in place.
+Date: 2026-12-27. Scope: the whole repository on branch `claude/charming-pasteur-6n2sia` (main at `27bce30` plus the receipt-printing fix), the live site's response headers, and the Vercel project's environment variable *targets* (names and environments only; no values were read), and the Neon integration's deployment settings. This builds on [security-audit.md](security-audit.md) (2026-12-20), whose six fixes are still in place.
 
 This review does not prove the application is secure or production-ready. What was verified, and how, is listed in section 5; what was not is in section 8.
 
@@ -17,7 +17,7 @@ Severity is for this application and its data (guest names, phone numbers, booki
 
 | # | Finding | Severity | Status |
 |---|---|---|---|
-| P1 | **Preview deployments use the production database.** `DATABASE_URL` (and the other Neon variables) target both Preview and Production with one value. Every pull request's preview writes test data into live bookings and runs schema setup against production. There is no isolated staging environment. | High | **Open: needs the project owner** (section 7, step 1) |
+| P1 | **Preview database isolation was not verifiable.** Vercel lists one `DATABASE_URL` for Preview and Production, so it looked as if previews used the production database. The Neon integration's preview branching injects each preview's own branch credentials at deploy time instead, and they never appear in Vercel's settings. Nothing in the app could show which database a deployment used. | High (as first assessed) | **Resolved: verified separate.** `/api/ready` now reports a one-way fingerprint of the connected Neon branch. On 2026-12-27 production reported `771f711732` and the preview of `claude/charming-pasteur-6n2sia` reported `27ed819d54`, both from the Neon timeline id: different branches. |
 | P2 | **Lookups by key did full table scans.** The query layer passed field names as SQL parameters (`doc->>$1`) and used JSONB containment for equality, so no expression index could be used: every signed-in request's session check scanned the whole `sessions` table (0.66 ms at 5,000 rows and growing; 0.02 ms by index). Same for users, login attempts and date ranges. A slow-growing denial-of-service and latency problem. | Medium | Fixed |
 | P3 | **No second factor** for manager and staff accounts, which can see every guest's details and change prices, staff and bookings. | Medium | Fixed (opt-in two-step sign-in) |
 | P4 | **No usable monitoring.** Errors were plain `console.error` lines with no request ID; browser errors were invisible; `/api/ready` required the custom header, so uptime monitors could not call it; deliberate refusals and real failures looked the same. | Medium | Fixed |
@@ -135,7 +135,7 @@ Production numbers will differ with Neon's region and cold starts. The live site
 
 ## 7. Production deployment checklist
 
-1. **Separate the preview database (P1).** In the Vercel project, open Settings, then Environment Variables. Either give Preview its own `DATABASE_URL` pointing at a Neon branch, or turn on the Neon integration's database branch for each preview deployment. Then confirm a preview's `/api/ready` works and its data is separate.
+1. **Preview database (P1): done.** Preview branching is on (Vercel → Storage → the Neon database → Projects → BookNFeast: Preview under *Create database branch for deployment*). To re-check, compare `branch.id` from production's `/api/ready` with a preview's (runbook 9.3); they must differ, with `source: "neon-timeline"`.
 2. **Set `BNF_TOTP_KEY`** for Production (and a different one for Preview), then redeploy.
 3. **Check settings warnings:** `/api/health` returns `ok: true`, and the logs show no `config` errors. Fix any warnings, such as a non-pooled address or a missing `sslmode`.
 4. **Protect main.** In GitHub, open Settings, then Branches, and add a rule for `main` that requires the `test` check. Vercel deploys main on every push, so this is what stops an untested change.
@@ -155,7 +155,7 @@ Production numbers will differ with Neon's region and cold starts. The live site
 
 ## 8. Limitations and recommendations
 
-- **Preview and production share a database (P1).** This is the main open risk. It needs an account setting, so it was not changed.
+- **Preview branches are copies of production data** (copy-on-write from the default branch), so they hold real guest names and phone numbers. Treat preview URLs as private: they are behind Vercel Authentication. Preview branches are deleted only when Vercel removes their deployments (6 months by default); see Neon's preview-branch cleanup guide to shorten that. Each preview branch also uses its own compute, which counts toward Neon's free-plan limit of concurrently active computes. The earlier "Resource provisioning failed" preview error was most likely a branch-creation failure of this kind.
 - **Two-step sign-in is opt-in.** Enforcing it for managers is a one-line change once everyone has set it up; enforcing it earlier would lock out the current admin.
 - **No third-party error tracker** (such as Sentry). Errors from the server and browsers go to Vercel's logs, which are searchable but don't group or alert on their own. Adding Sentry would mean an external account and possibly a paid plan, so it needs your approval. Vercel log drains are another option.
 - **Row-level security is not enabled.** The app connects with one database role and enforces access in the API, which tests cover. RLS would need a role or session variable per request, a breaking architectural change for a small benefit here. The more useful database step is to make sure the app's Neon role cannot drop or alter tables. That role's privileges were not reviewed.
