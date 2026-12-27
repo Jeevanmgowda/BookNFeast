@@ -18,6 +18,8 @@ function validate() {
     // Neon and most hosted Postgres need TLS; only a local database may go without it.
     const local = parsed && ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname)
     if (parsed && !local && production()) rule(/sslmode=(require|verify-ca|verify-full)/.test(parsed.search), 'DATABASE_URL should include sslmode=require', warnings)
+    // Serverless instances each open their own connections; Neon's pooler absorbs them.
+    if (parsed && env.VERCEL && /\.neon\.tech$/.test(parsed.hostname)) rule(parsed.hostname.includes('-pooler'), "DATABASE_URL should use Neon's pooled address (host name with -pooler) on Vercel", warnings)
   } else rule(!production(), 'DATABASE_URL is not set: the site shows the setup screen until it is', warnings)
   if (env.BNF_ADMIN_PASSWORD) rule(env.BNF_ADMIN_PASSWORD.length >= 12, 'BNF_ADMIN_PASSWORD must be at least 12 characters')
   if (env.BNF_TOTP_KEY) rule(require('./totp').available(), 'BNF_TOTP_KEY must be 32 bytes, as 64 hex characters or base64 (generate one with: openssl rand -hex 32)')

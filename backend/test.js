@@ -535,7 +535,31 @@ async function run() {
       // The staff page no longer downloads Chart.js up front.
       assert.ok(!/<script[^>]+chart\.umd\.js/.test(await (await fetch(root + '/admin/')).text()))
     }
-    console.log('PASS feature flags, health and readiness, browser error reports, log redaction, settings validation, asset caching')
+    {
+      // A dropped connection is retried once for reads, never for writes.
+      const { Pool } = require('pg')
+      const real = Pool.prototype.query
+      let calls = 0
+      const failOnce = () => {
+        calls = 0
+        Pool.prototype.query = function (...args) {
+          if (calls++ === 0) return Promise.reject(Object.assign(Error('Connection terminated unexpectedly'), { code: undefined }))
+          return real.apply(this, args)
+        }
+      }
+      try {
+        failOnce()
+        assert.ok((await db.collection('rooms').find({}).toArray()).length > 0)
+        assert.equal(calls, 2)
+        failOnce()
+        await assert.rejects(db.collection('activity').insertOne({ id: 'retry-check' }), /Connection terminated/)
+        assert.equal(calls, 1)
+        assert.equal(await db.collection('activity').countDocuments({ id: 'retry-check' }), 0)
+      } finally {
+        Pool.prototype.query = real
+      }
+    }
+    console.log('PASS feature flags, health and readiness, browser error reports, log redaction, settings validation, asset caching, database retry')
     if (browser) await require('./browser-test').full(root)
   } finally {
     await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))

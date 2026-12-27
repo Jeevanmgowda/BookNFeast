@@ -10,18 +10,35 @@ function connect() {
   const url = process.env.DATABASE_URL
   if (!url) throw Error('Set DATABASE_URL first')
   if (!pool) {
-    pool = new Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 5000 })
+    // Small pool per instance: on Vercel each function instance has its own, so the total stays
+    // within Neon's limits; use Neon's pooled (-pooler) address in production.
+    pool = new Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 5000, idleTimeoutMillis: 10000 })
     pool.on('error', (error) => console.error('Unexpected error on idle PostgreSQL client:', error))
   }
   return pool
 }
+// Transient failures worth one more try: the connection could not be made (Neon waking from
+// scale-to-zero, a pool timeout, a refused connection) or was dropped by the server.
+const NOT_SENT = /timeout exceeded when trying to connect|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|57P03/
+const DROPPED = /ECONNRESET|EPIPE|ETIMEDOUT|Connection terminated|57P01|08000|08003|08006/
+const transient = (e) => (NOT_SENT.test(e.message + ' ' + e.code) ? 'not-sent' : DROPPED.test(e.message + ' ' + e.code) ? 'dropped' : null)
 async function run(session, sql, params = []) {
-  try {
-    const r = await (session?.client || connect()).query(sql, params)
-    return { rows: r.rows, count: r.rowCount }
-  } catch (e) {
-    if (e.code === '23505') e.code = 11000 // unique violation: callers treat it as a conflict
-    throw e
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await (session?.client || connect()).query(sql, params)
+      return { rows: r.rows, count: r.rowCount }
+    } catch (e) {
+      if (e.code === '23505') e.code = 11000 // unique violation: callers treat it as a conflict
+      // Retry once, after a short pause, outside transactions only. A query that never reached the
+      // server is safe to repeat; one cut off midway is repeated only if it just reads.
+      const kind = !session && attempt === 1 && transient(e)
+      if (kind === 'not-sent' || (kind === 'dropped' && /^\s*SELECT\b/i.test(sql))) {
+        require('./logger').warn('db retry', { reason: kind, code: e.code })
+        await new Promise((r) => setTimeout(r, 200))
+        continue
+      }
+      throw e
+    }
   }
 }
 const quote = (s) => '"' + s + '"'

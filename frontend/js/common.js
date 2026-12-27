@@ -263,13 +263,24 @@ function recoveryDialog(codes) {
     <div class="flex">${btn('Copy codes', 'copy-codes', '', codes.join(' '))}${btn('I have saved them', 'close', 'primary')}</div>`,
   )
 }
+// Reads (GET) are tried once more after a network error or a 502/503/504, since repeating them
+// is harmless; changes (POST) are never repeated automatically.
 async function api(path, body) {
-  const r = await fetch('/api/' + path, {
-    method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', 'X-BNF': '1' },
-    body: body ? JSON.stringify(body) : undefined,
-  })
-  const data = await r.json()
+  let r
+  for (let attempt = 1; ; attempt++) {
+    try {
+      r = await fetch('/api/' + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json', 'X-BNF': '1' },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+      if (body || attempt > 1 || ![502, 503, 504].includes(r.status)) break
+    } catch (e) {
+      if (body || attempt > 1) throw Object.assign(Error(navigator.onLine === false ? 'You are offline. Check your connection and try again.' : 'Could not reach BookNFeast. Check your connection and try again.'), { status: 0 })
+    }
+    await new Promise((res) => setTimeout(res, 700))
+  }
+  const data = await r.json().catch(() => ({ error: 'The server sent an unexpected reply. Please try again.' }))
   if (r.status === 401 && state) login()
   if (!r.ok) throw Object.assign(Error(data.error), { status: r.status, data })
   return data
