@@ -1,26 +1,29 @@
 # BookNFeast API reference
 
-Every route below is served from the same origin as the frontend. Except for `/api/health`, `/api/capabilities` and `/api/public`, every call needs the `X-BNF: 1` header and a signed-in session cookie (`bnf`).
+Every route below is served from the same origin as the frontend. Except for `/api/health`, `/api/ready`, `/api/capabilities` and `/api/public`, every call needs the `X-BNF: 1` header and a signed-in session cookie (`bnf`).
 
-Responses are JSON. Errors use `{ "error": "message" }` with the HTTP status shown.
+Responses are JSON. Errors use `{ "error": "message" }` with the HTTP status shown. Unexpected server errors (5xx) also carry `requestId`, the same value as the `X-Request-Id` response header, which every API response has; search the logs for it.
 
 ## Public
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/api/health` | none | `{ ok: true, service: "booknfeast" }` |
-| GET | `/api/capabilities` | none | `{ database, cloud, setup }` — whether Postgres and Groq are configured, and whether setup is still needed |
-| GET | `/api/public` | none | Room types (with `from` price) and available menu items. Nothing personal |
+| GET | `/api/health` | none | Liveness, no database call. `{ ok: true, service: "booknfeast" }`; 503 with `ok: false` when a setting is malformed |
+| GET | `/api/ready` | none | Readiness for uptime monitors: `{ ready, database: "up" \| "down", schema, ms, stage }`. 503 when the database is down or not initialized. No data |
+| GET | `/api/capabilities` | none | `{ database, cloud, setup, features }` — whether Postgres and Groq are configured, whether setup is still needed, and the feature flags |
+| GET | `/api/public` | none | `{ features: { signup, guestOrdering }, rooms, menu }`: room types (with `from` price) and available menu items. Nothing personal |
+| POST | `/api/client-error` | header only | `{ message, source, line, stack, page }` from the browser's error handler; written to the server log. 20 per address per 15 minutes, then `{ ok: false }` |
 
 ## Account
 
 | Method | Path | Auth | Body | Description |
 |---|---|---|---|---|
-| POST | `/api/login` | none | `{ username, password }` or `{ register: true, username, password }` | Sign in or register a guest. 401 on wrong password, 403 on portal mismatch, 429 when throttled |
+| POST | `/api/login` | none | `{ username, password, code? }` or `{ register: true, username, password }` | Sign in or register a guest. 401 on wrong password, 403 on portal mismatch, 429 when throttled, 503 when sign-ups are paused. With two-step sign-in on: 401 `{ twoFactor: true }` until `code` (6-digit code or a recovery code) is sent; a wrong code counts as a failed sign-in |
+| POST | `/api/twofactor` | session | `{ action: "setup", current }`, `{ action: "enable", code }` or `{ action: "disable", current, code }` | Two-step sign-in for your own account. `setup` returns `{ secret, uri }`; `enable` returns `{ codes }` (8 recovery codes, shown once) and signs out other devices. 503 when the server has no `BNF_TOTP_KEY`; 429 after 10 failures in 15 minutes |
 | POST | `/api/logout` | session | — | Ends every session for the user |
 | POST | `/api/password` | session | `{ current, password }` | Changes the password and signs out other devices |
 | POST | `/api/account` | session | `{ action: "username", username, current }` or `{ action: "sessions" }` | Rename yourself (needs password) or sign out other devices |
-| POST | `/api/staff` | manager | `{ action: "reset" \| "rename" \| "deactivate" \| "activate", userId, ... }` | Manage a staff account |
+| POST | `/api/staff` | manager | `{ action: "reset" \| "rename" \| "deactivate" \| "activate", userId, ... }` | Manage a staff account. `reset` also turns off the account's two-step sign-in |
 
 ## Catalog
 
@@ -28,7 +31,8 @@ Responses are JSON. Errors use `{ "error": "message" }` with the HTTP status sho
 |---|---|---|---|---|
 | POST | `/api/catalog` | manager (desk: guests only) | `{ collection, ...fields }` | Add a room, table, menu item, guest or staff account. `collection: "starter"` fills empty collections |
 | POST | `/api/catalog/edit` | manager (desk: guests only) | `{ collection, id, ...fields }` | Edit a record |
-| POST | `/api/catalog/delete` | manager (desk: guests only) | `{ collection, id }` | Delete a record; refused if it has an open booking or bill |
+| POST | `/api/catalog/delete` | manager (desk: guests only) | `{ collection, id }` | Delete a record; refused if it has an open booking or bill. Returns `{ ok, undo }` |
+| POST | `/api/catalog/restore` | the user who deleted it | `{ undo }` | Undo a delete within 10 minutes: the same record comes back with the same id. 410 when expired or used, 409 when a new record already has its number or name |
 | POST | `/api/availability` | manager | `{ collection, id, available }` | Toggle a menu item, room or table in or out of service |
 
 ## Booking and orders

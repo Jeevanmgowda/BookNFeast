@@ -50,8 +50,11 @@ Estimates average the previous four matching weekdays. Room and restaurant estim
 ## Tests and release
 
 ```sh
-npm test
-npm run test:browser
+npm test               # unit tests, then integration tests
+npm run test:features  # 102 feature checks over the API
+npm run test:browser   # integration plus browser tests
+npm run test:all       # everything CI runs
+npm run audit          # known vulnerabilities in production dependencies
 ```
 
 These scripts start a throwaway local Postgres and do not call real cloud AI. Browser tests use installed Edge by default. Set BROWSER_CHANNEL=chrome for installed Chrome. Screenshots land under the system temporary directory. Tests cover approval conflicts, repeated confirmations, the setup checklist, the public listing, role permissions, sign-in, capacity, repricing, check-in, checkout, orders, assistant fallback, each staff dashboard and mobile booking on the guest site.
@@ -69,6 +72,8 @@ The guest site is frontend/index.html with js/guest.js. The staff dashboard is f
 - [docs/architecture.md](docs/architecture.md) — system diagram, request flow, collections and security controls.
 - [docs/api.md](docs/api.md) — every API route, its auth and body, and the status codes.
 - [docs/security-audit.md](docs/security-audit.md) — the security audit and its findings.
+- [docs/production-readiness.md](docs/production-readiness.md) — the production-readiness audit, what changed, test results and benchmarks, environment variables and the deployment checklist.
+- [docs/operations-runbook.md](docs/operations-runbook.md) — day-to-day operations, backups, rollback, monitoring and incident response.
 
 ## Contributing conventions
 

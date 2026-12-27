@@ -254,17 +254,22 @@ BookNFeast stores data in Postgres, in the schema `booknfeast_live`. Each collec
 
 ### 8.2 Taking a backup
 
+Neon keeps a point-in-time history of the database (6 hours on the Free plan, longer on paid plans: check the project's *History retention* setting). That covers mistakes noticed the same day. For anything longer, take a dump:
+
 **Steps**
 
-1. Use the database provider's backup feature, or run pg_dump against the connection string.
-2. Store the backup outside the application server.
-3. Record the date and the schema name in the operations log.
+1. From a trusted machine with the Postgres 16+ client: `pg_dump "$DATABASE_URL_UNPOOLED" --schema=booknfeast_live --format=custom --file=booknfeast-$(date +%F).dump` (use the direct, non-pooled address for dumps).
+2. Store the file outside the application server, encrypted (it holds guest names and phone numbers and password hashes).
+3. Record the date, schema name and file location in the operations log.
+4. Do this at least weekly, and before any risky change (a large import, a manual SQL fix).
 
 ### 8.3 Restoring a backup
 
-**Steps**
+**Same-day mistake:** in Neon, use *Restore* to create a branch at a time before the mistake, check it, then restore the main branch from it (or point DATABASE_URL at the new branch).
 
-1. Create a fresh database and restore the dump into it.
+**From a dump:**
+
+1. Create a fresh database and run `pg_restore --no-owner --dbname="$NEW_URL" booknfeast-YYYY-MM-DD.dump`.
 2. Point DATABASE_URL at the restored database.
 3. Run the readiness check at /api/ready.
 4. Sign in and confirm rooms, menu, bookings and staff are present.
@@ -290,10 +295,10 @@ Vercel builds, environment variables and reverting a release.
 
 **Steps**
 
-1. Merge the pull request into main.
-2. Vercel builds the project from the commit on main.
-3. The build installs the backend dependencies and copies Chart.js into the static scripts directory.
-4. The new deployment becomes the production URL.
+1. Open a pull request. GitHub Actions runs the build check, the dependency audit and the unit, integration, feature and browser tests (`.github/workflows/test.yml`). Vercel builds a preview deployment of the branch.
+2. Merge only when the `test` check is green. To make that a rule, add a branch protection rule for `main` in GitHub (Settings → Branches) that requires the `test` status check.
+3. Vercel builds the commit on main: it installs the backend dependencies, which runs `build-ui.js` (Chart.js copy, combined stylesheets, versioned asset addresses).
+4. The new deployment becomes the production URL. Check `/api/ready` returns `ready: true`.
 
 > **Note:** If a push to main shows no new deployment in Vercel within two minutes, open the project's Settings → Git page and confirm the connected repository is Jeevanmgowda/BookNFeast (not another repository).
 
@@ -301,10 +306,13 @@ Vercel builds, environment variables and reverting a release.
 
 **Steps**
 
-1. Open the Vercel dashboard for the project.
-2. Find the last known good deployment.
-3. Promote it to production.
-4. Confirm /api/health and the guest site load.
+1. Open the Vercel dashboard for the project → Deployments.
+2. Find the last known good production deployment.
+3. Use *Instant Rollback* (or *Promote to Production*) on it.
+4. Confirm `/api/ready` returns `ready: true` and the guest site loads.
+5. Revert the bad commit on main with a pull request, so the next deploy does not bring it back.
+
+To switch one feature off without a rollback, set `BNF_FLAGS` (for example `guest-ordering=off`) and redeploy; see 10.
 
 > **Note:** Rollback switches the app code. Database changes are additive, so an older deployment still reads the same schema.
 
@@ -317,6 +325,11 @@ Vercel builds, environment variables and reverting a release.
 | GROQ_API_KEY | no | Enables cloud intent classification for the assistant |
 | GROQ_MODEL | no | Model name for Groq; defaults to openai/gpt-oss-20b |
 | PORT | no | Local port; defaults to 3000 |
+| BNF_TOTP_KEY | recommended | Encryption key for two-step sign-in secrets |
+| BNF_FLAGS | no | Kill switches |
+| LOG_LEVEL | no | Log detail |
+
+Set each variable for **Production** and **Preview** separately. Preview deployments must not use the production database: give Preview its own `DATABASE_URL` (a Neon branch, or the Neon integration's per-preview branches), or test data from every pull request lands in live bookings.
 
 ## 10. Environment variables
 
@@ -329,9 +342,14 @@ Every setting the server reads and what it does.
 | GROQ_API_KEY | none | When set, the assistant may call Groq to classify the request |
 | GROQ_MODEL | openai/gpt-oss-20b | Model used for classification |
 | PORT | 3000 | Port the Express server listens on locally |
-| NODE_ENV | development | Set to production to mark cookies secure |
+| BNF_TOTP_KEY | none | 32-byte key (64 hex characters, `openssl rand -hex 32`) that encrypts two-step sign-in secrets. Without it two-step sign-in is not offered. Keep it stable and secret; changing it locks out every two-step setup (users recover with a recovery code or a manager password reset) |
+| BNF_FLAGS | all on | Comma-separated kill switches: `signup=off` stops new guest accounts, `assistant-cloud=off` stops Groq calls (built-in answers still work), `guest-ordering=off` stops online food orders |
+| LOG_LEVEL | info | `error`, `warn`, `info` (one line per API request) or `debug` |
+| NODE_ENV | development | Set to production to mark cookies secure and, outside Vercel, send HSTS |
 | VERCEL | unset | Set by Vercel; enables automatic initialization and proxy address handling |
 | BNF_SANDBOX | unset | Set by the test sandbox; skips automatic initialization |
+
+Settings are checked at startup (`backend/config.js`). A malformed value (a non-Postgres `DATABASE_URL`, a short `BNF_ADMIN_PASSWORD`, a wrong-length `BNF_TOTP_KEY`, a bad `BNF_FLAGS`) stops the API with a 503 and a `config` error line naming the variable, never its value. Missing recommended settings are logged as warnings.
 
 > **Note:** Never commit a real .env file. The repository ignores it and serves only frontend/ and assets/ as static files.
 
@@ -341,9 +359,9 @@ Endpoints, logs and what a healthy system looks like.
 
 | Endpoint | Expected | Meaning |
 |---|---|---|
-| /api/health | 200 { ok: true } | The process is up |
-| /api/capabilities | 200 { database, cloud, setup } | Whether the database is configured and setup is complete |
-| /api/ready | 200 { ready: true } | The database is reachable and initialized |
+| /api/health | 200 { ok: true } | The process is up and its settings are valid (no database call) |
+| /api/capabilities | 200 { database, cloud, setup, features } | Whether the database is configured, setup is complete, and which flags are on |
+| /api/ready | 200 { ready: true, database: "up", ms } | The database is reachable and initialized; 503 otherwise. Point an uptime monitor here (no header or session needed) |
 | / | 200 | The guest site loads |
 | /admin/ | 200 | The staff dashboard loads |
 
@@ -359,7 +377,18 @@ Endpoints, logs and what a healthy system looks like.
 
 ### 11.2 Reading the logs
 
-Server errors are printed to the process output with the method and path. A 503 with "Service unavailable" usually means the database is unreachable or not initialized. Check /api/ready first.
+Logs are JSON, one object per line, in Vercel → Project → Logs (or the Render log stream). Passwords, tokens, cookies, codes, phone numbers and emails are masked before anything is written.
+
+| `msg` | Level | Meaning |
+|---|---|---|
+| `request` | info / warn / error | One per API call: `requestId`, `method`, `path`, `status`, `ms`, `role`, `stage` |
+| `unhandled` | error | A real server failure, with the error and stack. Users see "Something went wrong" and the `requestId` |
+| `client` | error | An uncaught error in a visitor's browser: message, script, line, stack, page |
+| `db retry` | warn | A dropped or refused database connection was retried once |
+| `config` | error / warn | A setting is malformed (error) or a recommended one is missing (warn) |
+| `ready` | error | `/api/ready` could not reach the database |
+
+To trace a complaint, ask for the time and, if shown, the request ID, and search the logs for it. Filter on `"level":"error"` to see only failures; a rising count of `client` lines after a deploy means the new release broke something in the browser.
 ## 12. Incident response
 
 Triage steps for the most common failures.
@@ -413,6 +442,15 @@ Rate limits, sessions, roles and audit review.
 | desk | Bookings, rooms, guests, tables | Bookings, check-in, check-out, guest records |
 | service | Tables, orders, menu, dinner bookings | Orders, bills, table status |
 | manager | Everything | Catalog, staff, availability, reports, exports |
+
+### 13.1.1 Two-step sign-in
+
+Any account can turn on two-step sign-in in Settings (an authenticator-app code at each sign-in). Recommend it for every manager and staff account.
+
+- **Staff lost their phone:** a manager resets the account's password (Staff page). That also turns two-step sign-in off; the staff member sets it up again.
+- **The manager lost their phone:** sign in with one of the 8 recovery codes saved at setup, then turn two-step off and on again in Settings to get new codes.
+- **The manager lost the phone and the codes:** run `UPDATE booknfeast_live.users SET doc = doc || '{"totp":null,"recovery":null,"totpStep":null}' WHERE doc->>'username' = 'admin';` in the Neon SQL editor, then set it up again.
+- **BNF_TOTP_KEY changed or was lost:** existing setups cannot be read. Restore the old key, or turn two-step off for affected accounts as above.
 
 ### 13.2 Rate limits
 
