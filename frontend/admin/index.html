@@ -9,17 +9,14 @@
   <link rel="icon" href="/assets/booknfeast-logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css" />
-  <link rel="stylesheet" href="/css/platform.css" />
-  <link rel="stylesheet" href="/css/themes.css" />
-  <link rel="stylesheet" href="/css/theme-widget.css" />
-  <link rel="stylesheet" href="/css/dashboard.css" />
-  <link rel="stylesheet" href="/css/mobile.css" />
-  <link rel="stylesheet" href="/css/motion.css" />
-  <script src="/js/themes.js"></script>
-  <script defer src="/js/theme-widget.js"></script>
-  <script defer src="/js/chart.umd.js"></script>
+  <!-- Fonts load without blocking the first paint: themes.js adds this stylesheet. -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Sora:wght@500;600;700;800&display=swap" />
+  <!-- Built from style, platform, themes, theme-widget, dashboard, mobile and motion.css by backend/build-ui.js. -->
+  <link rel="stylesheet" href="/css/admin.css?v=d3624d79" />
+  <!-- Chart.js loads on demand (dashboard.js), from this versioned address. -->
+  <meta name="bnf-chart" content="/js/chart.umd.js?v=7d1d695f" />
+  <script src="/js/themes.js?v=9bcf045c"></script>
+  <script defer src="/js/theme-widget.js?v=ebe72638"></script>
 </head>
 <body>
   <div class="splash" aria-hidden="true"><img src="/assets/booknfeast-logo.svg" alt=""><span>BookNFeast</span></div>
@@ -141,9 +138,9 @@
 
   <dialog id="modal" class="modal" aria-labelledby="modal-title"></dialog>
   <div id="notice" class="toast-container" role="status"></div>
-  <script src="/js/common.js"></script>
-  <script src="/js/cards.js"></script>
-  <script src="/js/dashboard.js"></script>
-  <script src="/js/admin.js"></script>
+  <script src="/js/common.js?v=2ec0767a"></script>
+  <script src="/js/cards.js?v=3b32372f"></script>
+  <script src="/js/dashboard.js?v=5a3b31d7"></script>
+  <script src="/js/admin.js?v=96c78824"></script>
 </body>
 </html>

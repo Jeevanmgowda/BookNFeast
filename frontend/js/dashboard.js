@@ -88,7 +88,9 @@ function renderDashboard(container) {
     ${panel('Rooms', 'Every room by status', roomBoard(), 'span-2')}
     ${panel('Recent activity', '', activity.length ? `<ul class="feed">${activity.map((a) => `<li><strong>${esc(a.kind)}</strong> by ${esc(a.actorName || 'staff')}<time>${esc(a.createdAt.slice(5, 16).replace('T', ' '))}</time></li>`).join('')}</ul>${btn('Open activity log', 'nav', 'secondary mini', 'activity')}` : '<p class="dash-empty">No activity yet.</p>')}
   </div></div>`
-  initCharts(rooms, bookings, orders)
+  // Chart.js (220 KB) loads only here, the first time a manager opens the dashboard; desk and
+  // restaurant staff never download it. If it cannot load, initCharts draws the simple bars.
+  loadChart().finally(() => document.getElementById('revenue-chart') && initCharts(rooms, bookings, orders))
 }
 function deskDashboard() {
   const { today: t, bookings: b, rooms } = state
@@ -125,6 +127,14 @@ function serviceDashboard() {
     ${panel('Floor', 'Tap a table to take an order', `<div class="table-grid">${list(t, tableCard)}</div>`, 'span-2')}
     ${panel('Tonight’s seatings', '', seatings.length ? `<ol class="timeline">${seatings.map((r) => `<li><time>${esc(r.time)}</time><span class="timeline-icon">${svg('dish')}</span><div><strong>Table ${esc(tableNo(r.tableId))}</strong><small>${r.party} guests</small></div></li>`).join('')}</ol>` : '<p class="dash-empty">No seatings booked today.</p>')}
   </div>${orders()}</div>`
+}
+let chartLoad
+function loadChart() {
+  if (window.Chart) return Promise.resolve()
+  return (chartLoad ||= new Promise((resolve, reject) => {
+    const src = document.querySelector('meta[name=bnf-chart]')?.content || '/js/chart.umd.js'
+    document.head.append(Object.assign(document.createElement('script'), { src, onload: resolve, onerror: () => ((chartLoad = null), reject()) }))
+  }))
 }
 // Chart colours come from the active theme; charts redraw when it changes.
 const themeColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()

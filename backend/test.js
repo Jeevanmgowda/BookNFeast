@@ -517,7 +517,25 @@ async function run() {
       else delete process.env[k]
       assert.deepEqual(config.validate().errors, [])
     }
-    console.log('PASS feature flags, health and readiness, browser error reports, log redaction, settings validation')
+    {
+      // Every versioned asset address in the two pages resolves; CSS and JS are cacheable for a
+      // year, pages always revalidate, photos for a week.
+      for (const pagePath of ['/', '/admin/']) {
+        const page = await fetch(root + pagePath)
+        assert.equal(page.headers.get('cache-control'), 'no-cache')
+        const urls = [...(await page.text()).matchAll(/"(\/(?:css|js)\/[\w.-]+\?v=[0-9a-f]{8})"/g)].map((m) => m[1])
+        assert.ok(urls.length >= 5, pagePath + ' has versioned assets')
+        for (const u of urls) {
+          const r = await fetch(root + u)
+          assert.equal(r.status, 200, u)
+          assert.equal(r.headers.get('cache-control'), 'public, max-age=31536000, immutable', u)
+        }
+      }
+      assert.match((await fetch(root + '/assets/butter-chicken.webp')).headers.get('cache-control'), /max-age=604800/)
+      // The staff page no longer downloads Chart.js up front.
+      assert.ok(!/<script[^>]+chart\.umd\.js/.test(await (await fetch(root + '/admin/')).text()))
+    }
+    console.log('PASS feature flags, health and readiness, browser error reports, log redaction, settings validation, asset caching')
     if (browser) await require('./browser-test').full(root)
   } finally {
     await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))

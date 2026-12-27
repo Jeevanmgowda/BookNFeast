@@ -62,8 +62,12 @@ app.use((req, res, next) => {
   next()
 })
 app.use(express.json({ limit: '24kb' }))
-app.use('/assets', express.static(path.join(__dirname, '../assets')))
-app.use(express.static(path.join(__dirname, '../frontend')))
+// Same caching as vercel.json: CSS and JS addresses carry a content hash (?v=…, written by
+// build-ui.js), so they can be cached for a year; photos for a week; pages are always revalidated.
+const cacheFor = (res, file) =>
+  res.set('Cache-Control', /[\\/](css|js)[\\/]/.test(file) ? 'public, max-age=31536000, immutable' : /\.html$/.test(file) ? 'no-cache' : 'public, max-age=604800, stale-while-revalidate=86400')
+app.use('/assets', express.static(path.join(__dirname, '../assets'), { setHeaders: cacheFor }))
+app.use(express.static(path.join(__dirname, '../frontend'), { setHeaders: cacheFor }))
 // Liveness: the process is up and its settings are valid. No database call, so it stays cheap.
 app.get('/api/health', (req, res) => res.status(settings.errors.length ? 503 : 200).json({ ok: !settings.errors.length, service: 'booknfeast' }))
 app.use('/api', (req, res, next) => {
