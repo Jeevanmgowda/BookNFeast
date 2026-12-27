@@ -287,13 +287,15 @@ async function api(path, body) {
 }
 // type: 'success', 'error', 'warning' or 'info'. Errors are announced at once by screen
 // readers and stay up longer, so there is time to read them.
-function notice(msg, type = 'info') {
+// undo: { act, value } adds an Undo button that runs that action; the toast then stays 10 s.
+function notice(msg, type = 'info', undo) {
   clearTimeout(timer)
   const el = $('#notice')
   el.dataset.type = type
   el.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite')
   el.textContent = msg
-  timer = setTimeout(() => (el.textContent = ''), type === 'error' ? 8000 : 4800)
+  if (undo) el.insertAdjacentHTML('beforeend', ' ' + btn('Undo', undo.act, 'mini', undo.value))
+  timer = setTimeout(() => (el.textContent = ''), undo ? 10000 : type === 'error' ? 8000 : 4800)
 }
 function error(e) {
   let el = modal.open ? modal.querySelector('.error') : app.querySelector('.error')
@@ -979,11 +981,17 @@ async function action(k, v) {
         `<p>This removes it for good. Past bookings and bills keep their copy of the details.</p><div class="flex">${btn('Delete permanently', 'delete-confirm', 'primary', v)}${btn('Keep it', 'close')}</div>`,
       )
     }
-    case 'delete-confirm':
-      await api('catalog/delete', { collection: page, id: v })
+    case 'delete-confirm': {
+      const r = await api('catalog/delete', { collection: page, id: v })
       modal.close()
-      notice('Deleted', 'success')
-      return refresh()
+      await refresh()
+      return notice('Deleted', 'success', r.undo && { act: 'undo-delete', value: r.undo })
+    }
+    case 'undo-delete':
+      await api('catalog/restore', { undo: v })
+      $('#notice').textContent = ''
+      await refresh()
+      return notice('Restored', 'success')
     case 'older': {
       const key = v === 'bookings' ? 'checkIn' : 'createdAt'
       const before = state[v].reduce((m, x) => (x[key] && x[key] < m ? x[key] : m), v === 'bookings' ? state.since : 'z')
@@ -1147,9 +1155,16 @@ async function submit(form) {
       if (typeof siteSubmit === 'function') return siteSubmit(form.id, f)
   }
 }
+// While an action runs its button is disabled and marked busy; a spinner appears only if it takes
+// longer than 300 ms, so quick actions do not flicker.
 async function run(button, fn) {
   if (button?.disabled) return
-  if (button) button.disabled = true
+  let slow
+  if (button) {
+    button.disabled = true
+    button.setAttribute('aria-busy', 'true')
+    slow = setTimeout(() => button.classList.add('is-busy'), 300)
+  }
   const box = (modal.open ? modal : app).querySelector('.error')
   if (box) box.textContent = ''
   try {
@@ -1157,7 +1172,12 @@ async function run(button, fn) {
   } catch (e) {
     error(e)
   } finally {
-    if (button) button.disabled = false
+    clearTimeout(slow)
+    if (button) {
+      button.disabled = false
+      button.removeAttribute('aria-busy')
+      button.classList.remove('is-busy')
+    }
   }
 }
 document.addEventListener('click', (e) => {
@@ -1176,13 +1196,14 @@ document.addEventListener('input', (e) => {
         tr.hidden =
           (status && tr.cells[6].textContent !== status) ||
           !tr.textContent.toLowerCase().includes($('#lookup').value.trim().toLowerCase())
-      return
+      return noMatches()
     }
     const selector =
       page === 'bookings' ? '.card .line' : '.menu-card,.table-card,.room-card,.records tbody tr'
     for (const el of app.querySelectorAll(selector))
       el.hidden = !el.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())
   }
+  if (e.target.id === 'lookup') noMatches()
   if (e.target.form?.id === 'search') {
     $('#results').innerHTML = ''
     $('#departure').hidden = $('#search').elements.kind.value === 'dinner'
@@ -1190,6 +1211,16 @@ document.addEventListener('input', (e) => {
       $('#search').elements.checkOut.value = add(e.target.value, 1)
   }
 })
+// When a search or status filter hides every row, say so instead of showing an empty table.
+function noMatches() {
+  const rows = [...app.querySelectorAll('.records tbody tr, .menu-card, .table-card, .room-card, .card .line')]
+  let note = app.querySelector('.no-matches')
+  const none = rows.length > 0 && rows.every((r) => r.hidden)
+  if (none && !note) {
+    note = Object.assign(document.createElement('p'), { className: 'no-matches muted', role: 'status', textContent: 'No records match your search. Clear the search or choose another status.' })
+    ;(app.querySelector('.records') || app.querySelector('.filter-bar') || app).after(note)
+  } else if (!none && note) note.remove()
+}
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && state && !modal.open && !e.target.closest('input,select')) {
     e.preventDefault()

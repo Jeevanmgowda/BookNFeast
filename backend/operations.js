@@ -212,6 +212,22 @@ async function remove({ db, user, body: p }) {
   }
   await db.collection(c).deleteOne({ id })
   await log(db, user, 'delete ' + c, row.name || row.number || id)
+  // Keep the deleted row for ten minutes so the person who deleted it can undo. It is a private
+  // draft: only that user can restore it, and expired drafts are cleaned up at sign-in.
+  const undo = 'undo-' + crypto.randomUUID()
+  const { _id, ...copy } = row
+  await db.collection('drafts').insertOne({ id: undo, kind: 'undo-delete', owner: user.id, collection: c, row: copy, expires: new Date(Date.now() + 600000) })
+  return { ok: true, undo }
+}
+// Undo a delete: puts the same record back, with the same id, if nothing has taken its place.
+async function restore({ db, user, body: p }) {
+  const d = await db.collection('drafts').findOne({ id: clean(p.undo), owner: user.id, kind: 'undo-delete' })
+  check(d && d.expires > new Date(), 'Undo is no longer available', 410)
+  check(canEdit(user, d.collection), 'Access denied', 403)
+  // The unique index on number or name refuses the insert if a new record already uses it.
+  await db.collection(d.collection).insertOne(d.row)
+  await db.collection('drafts').deleteOne({ id: d.id })
+  await log(db, user, 'restore ' + d.collection, d.row.name || d.row.number || d.row.id)
   return { ok: true }
 }
 // Older records than the state window, newest first, about 50 at a time.
@@ -230,4 +246,4 @@ async function history({ db, user, body: p }) {
   const ids = new Set(rows.map((r) => r.id))
   return rows.concat((await col.find({ [field]: last }, opts).toArray()).filter((r) => !ids.has(r.id)))
 }
-module.exports={identity,state,catalog,availability,edit,remove,history}
+module.exports={identity,state,catalog,availability,edit,remove,restore,history}

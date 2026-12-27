@@ -185,7 +185,7 @@ const cookie = (req) =>
     ?.split('; ')
     .find((x) => x.startsWith('bnf='))
     ?.slice(4) || ''
-const { identity, state, catalog, availability, edit, remove, history } = require('./operations')
+const { identity, state, catalog, availability, edit, remove, restore, history } = require('./operations')
 const { exportReport } = require('./export')
 const { search } = require('./search')
 // Vercel sets x-vercel-forwarded-for itself; elsewhere a client could fake that header, so use the socket.
@@ -448,6 +448,7 @@ api.post('/catalog',route(req=>catalog(req,userRecord)))
 api.post('/availability',route(availability))
 api.post('/catalog/edit', route(edit))
 api.post('/catalog/delete', route(remove))
+api.post('/catalog/restore', route(restore))
 api.post('/history', route(history))
 api.post('/export', route(exportReport))
 api.post('/search', route(search))
@@ -460,7 +461,9 @@ app.use((e, req, res, next) => {
   if (e.type === 'entity.too.large')
     return res.status(413).json({ error: 'Request body is too large.' })
   const bad = e.status && e.status < 500
-  if (!bad && e.code !== 11000) log.error('unhandled', { requestId: req.id, method: req.method, path: req.path, error: e })
+  // Only real failures are logged as errors: refusals made on purpose (check() sets a status, such
+  // as 503 for a paused feature) already show in the access log line.
+  if (!e.status && e.code !== 11000 && !e.type) log.error('unhandled', { requestId: req.id, method: req.method, path: req.path, error: e })
   res
     .status(e.code === 11000 ? 409 : e.status || 503)
     .json({

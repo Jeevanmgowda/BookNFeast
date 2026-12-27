@@ -559,7 +559,23 @@ async function run() {
         Pool.prototype.query = real
       }
     }
-    console.log('PASS feature flags, health and readiness, browser error reports, log redaction, settings validation, asset caching, database retry')
+    {
+      // Undo a delete: same record and id come back, only for the person who deleted it, once,
+      // and not over a record that has taken its name since.
+      await live('catalog', { collection: 'menuItems', name: 'Undo Test Dish', category: 'Mains', price: 99 })
+      const dish = (await live('state')).menuItems.find((m) => m.name === 'Undo Test Dish')
+      const del = await live('catalog/delete', { collection: 'menuItems', id: dish.id })
+      assert.match(del.undo, /^undo-/)
+      await staff('catalog/restore', { undo: del.undo }, 410)
+      await live('catalog/restore', { undo: del.undo })
+      assert.equal((await live('state')).menuItems.find((m) => m.name === 'Undo Test Dish').id, dish.id)
+      await live('catalog/restore', { undo: del.undo }, 410)
+      const again = await live('catalog/delete', { collection: 'menuItems', id: dish.id })
+      await live('catalog', { collection: 'menuItems', name: 'Undo Test Dish', category: 'Mains', price: 120 })
+      await live('catalog/restore', { undo: again.undo }, 409)
+      assert.ok((await live('state')).activity.some((a) => a.kind === 'restore menuItems'))
+    }
+    console.log('PASS feature flags, health and readiness, browser error reports, log redaction, settings validation, asset caching, database retry, undo delete')
     if (browser) await require('./browser-test').full(root)
   } finally {
     await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))

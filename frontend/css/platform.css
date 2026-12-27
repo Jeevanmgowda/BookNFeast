@@ -129,6 +129,42 @@ details {
   font-weight: 700;
   content: 'i';
 }
+/* Toast buttons take clicks even though the toast area lets them through. */
+#notice button {
+  pointer-events: auto;
+  margin-left: auto;
+}
+/* Busy buttons: a small spinner after 300 ms (see run() in common.js). */
+.is-busy {
+  position: relative;
+  color: transparent !important;
+}
+.is-busy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-color: var(--text-muted) transparent var(--text-muted) transparent;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-busy::after {
+    animation-duration: 2.4s;
+  }
+}
+.no-matches {
+  padding: 16px;
+  text-align: center;
+}
 #notice[data-type='success']:not(:empty) {
   border-left-color: var(--green);
 }

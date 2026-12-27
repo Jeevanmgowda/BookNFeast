@@ -676,22 +676,26 @@ tbody tr:hover td {
 
 .badge-green {
   background: rgba(16, 185, 129, 0.15);
-  color: var(--green);
+  /* Mixed toward the text colour so small badge text keeps 4.5:1 contrast in every theme and mode. */
+  color: color-mix(in srgb, var(--green) 62%, var(--text-primary));
 }
 
 .badge-red {
   background: rgba(239, 68, 68, 0.15);
-  color: var(--red);
+  /* Mixed toward the text colour so small badge text keeps 4.5:1 contrast in every theme and mode. */
+  color: color-mix(in srgb, var(--red) 62%, var(--text-primary));
 }
 
 .badge-yellow {
   background: rgba(229, 140, 58, 0.16);
-  color: var(--gold);
+  /* Mixed toward the text colour so small badge text keeps 4.5:1 contrast in every theme and mode. */
+  color: color-mix(in srgb, var(--gold) 62%, var(--text-primary));
 }
 
 .badge-blue {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--blue);
+  /* Mixed toward the text colour so small badge text keeps 4.5:1 contrast in every theme and mode. */
+  color: color-mix(in srgb, var(--blue) 62%, var(--text-primary));
 }
 
 .badge-gray {
