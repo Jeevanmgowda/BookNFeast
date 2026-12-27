@@ -496,6 +496,7 @@ async function run() {
       const r = await ready.json()
       assert.equal(r.ready, true)
       assert.equal(r.database, 'up')
+      assert.match(r.branch, /^[0-9a-f]{10}$/)
       assert.deepEqual(await json('health'), { ok: true, service: 'booknfeast' })
       assert.match(ready.headers.get('x-request-id'), /^[\w-]{8,}/)
       // Browser error reports: need the header, are capped per address.

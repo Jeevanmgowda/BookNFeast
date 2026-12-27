@@ -100,7 +100,7 @@ app.get(
       await db.command({ ping: 1 })
       const schema = await db.collection('rooms').indexExists('number_1')
       if (!schema) res.status(503)
-      return { ready: schema, database: 'up', schema: schema ? 'ok' : 'initialization required', ms: Date.now() - start, stage: config.stage() }
+      return { ready: schema, database: 'up', schema: schema ? 'ok' : 'initialization required', branch: await db.fingerprint(), ms: Date.now() - start, stage: config.stage() }
     } catch (e) {
       log.error('ready', { requestId: req.id, error: e })
       res.status(503)

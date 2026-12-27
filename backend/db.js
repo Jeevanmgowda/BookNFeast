@@ -189,7 +189,14 @@ function database(schema) {
       }
     },
   }
-  return { collection, client, schema, command: () => run(null, 'SELECT 1') }
+  // Which database this deployment is connected to, as a short one-way hash: on Neon the branch's
+  // timeline id (each branch has its own), elsewhere the cluster's system identifier. Lets anyone
+  // confirm that a preview deployment uses its own branch, not production, without revealing ids.
+  async function fingerprint() {
+    const { rows } = await run(null, "SELECT COALESCE(NULLIF(current_setting('neon.timeline_id', true), ''), (SELECT system_identifier::text FROM pg_control_system())) AS id")
+    return require('crypto').createHash('sha256').update(String(rows[0].id)).digest('hex').slice(0, 10)
+  }
+  return { collection, client, schema, fingerprint, command: () => run(null, 'SELECT 1') }
 }
 // Schema name kept from the old live/demo split so existing data stays put.
 async function getDb() {
