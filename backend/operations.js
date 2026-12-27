@@ -9,43 +9,67 @@ async function state({ user, db }) {
     manager = role === 'manager',
     guest = role === 'guest'
   const data = { user: identity(user), today: today() }
-  async function read(name, filter = {}, limit = 0) {
-    data[name] = await db
-      .collection(name)
-      .find(filter, { projection: { _id: 0 } })
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .toArray()
-  }
+  // Each list is one query; they do not depend on each other, so they run in parallel (one
+  // round trip to the database instead of up to eleven).
+  const reads = []
+  const read = (name, filter = {}, limit = 0) =>
+    reads.push(
+      db
+        .collection(name)
+        .find(filter, { projection: { _id: 0 } })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .toArray()
+        .then((rows) => (data[name] = rows)),
+    )
   const since = add(today(), -WINDOW)
   data.since = since
-  await read('menuItems', guest ? { available: true } : {})
-  if (guest) await read('orders', { owner: user.id })
-  if (role !== 'service') await read('bookings', guest ? { owner: user.id } : { checkIn: { $gte: since } })
+  read('menuItems', guest ? { available: true } : {})
+  if (guest) read('orders', { owner: user.id })
+  if (role !== 'service') read('bookings', guest ? { owner: user.id } : { checkIn: { $gte: since } })
+  let old = []
   if (!guest) {
-    await read('tables')
-    await read('reservations', { date: { $gte: since } })
+    read('tables')
+    read('reservations', { date: { $gte: since } })
     if (role === 'service')
-      data.bookings = await db
-        .collection('bookings')
-        .find({ kind: 'dinner', checkIn: { $gte: since } }, { projection: { _id: 0 } })
-        .toArray()
+      reads.push(
+        db
+          .collection('bookings')
+          .find({ kind: 'dinner', checkIn: { $gte: since } }, { projection: { _id: 0 } })
+          .toArray()
+          .then((rows) => (data.bookings = rows)),
+      )
     if (role !== 'service') {
-      await read('rooms')
-      await read('guests')
+      read('rooms')
+      read('guests')
     }
     if (role !== 'desk') {
-      await read('orders', { createdAt: { $gte: since } })
+      read('orders', { createdAt: { $gte: since } })
       // Open bills stay visible however old they are.
-      const old = await db.collection('orders').find({ status: 'active', createdAt: { $lt: since } }, { projection: { _id: 0 } }).toArray()
-      data.orders.push(...old)
+      reads.push(
+        db
+          .collection('orders')
+          .find({ status: 'active', createdAt: { $lt: since } }, { projection: { _id: 0 } })
+          .toArray()
+          .then((rows) => (old = rows)),
+      )
     }
   }
   if (manager) {
-    await read('staff')
-    await read('activity', {}, 20)
-    data.report = insights(data)
+    read('staff')
+    read('activity', {}, 20)
   }
+  // Whether this account uses two-step sign-in, for the Settings page; never the secret itself.
+  reads.push(
+    db
+      .collection('users')
+      .findOne({ id: user.id })
+      .then((u) => (data.user.twoFactor = !!u?.totp)),
+  )
+  data.twoFactorAvailable = require('./totp').available()
+  await Promise.all(reads)
+  if (old.length) data.orders.push(...old)
+  if (manager) data.report = insights(data)
   return data
 }
 

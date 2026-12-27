@@ -313,6 +313,6 @@ modal.addEventListener('close', () => page === 'book' && $('#reservation') && se
 addEventListener('scroll', () => $('.site-header').classList.toggle('scrolled', scrollY > 8), { passive: true })
 // Rooms/menu and the session load together, so the page draws one round trip sooner.
 Promise.all([
-  api('public').then((p) => (pub = p)).catch(() => notice('Could not load rooms and menu. Try reloading.')),
+  api('public').then((p) => (pub = p)).catch(() => notice('Could not load rooms and menu. Try reloading.', 'error')),
   api('session').then((s) => (state = s.user?.role === 'guest' ? s : null)).catch(() => (state = null)),
 ]).finally(() => render('home'))

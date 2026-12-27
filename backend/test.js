@@ -5,6 +5,10 @@ async function run() {
   require('./build-ui').build()
   const pg = await sandbox()
   process.env.BNF_ADMIN_PASSWORD = 'local-test-only-pass'
+  // Request logs are on in production; the test run only shows errors.
+  process.env.LOG_LEVEL ||= 'error'
+  // A throwaway encryption key for two-step sign-in secrets, made fresh for each run.
+  process.env.BNF_TOTP_KEY = require('crypto').randomBytes(32).toString('hex')
   const { initialize, getDb, close } = require('./db')
   const app = require('./server')
   const server = app.listen(0, '127.0.0.1')
@@ -33,7 +37,7 @@ async function run() {
       service = client()
     const json = async (path) => (await fetch(root + '/api/' + path)).json()
     assert.equal((await json('capabilities')).setup, true)
-    assert.deepEqual(await json('public'), { rooms: [], menu: [] })
+    assert.deepEqual(await json('public'), { features: { signup: true, guestOrdering: true }, rooms: [], menu: [] })
     assert.equal((await fetch(root + '/api/state')).status, 400)
     // Signed out: /session answers 200 with no user, while /state still refuses.
     assert.deepEqual(await client()('session'), { user: null })
@@ -76,7 +80,7 @@ async function run() {
     assert.equal((await json('capabilities')).setup, false)
     const pub = await json('public')
     assert.ok(pub.rooms.some((r) => r.type === 'King') && pub.menu.length)
-    assert.deepEqual(Object.keys(pub), ['rooms', 'menu'])
+    assert.deepEqual(Object.keys(pub), ['features', 'rooms', 'menu'])
     assert.ok(!JSON.stringify(pub).includes(require('./fixtures')().guests[0].name))
     // A room in maintenance must not appear in the public listing.
     await live('catalog', { collection: 'rooms', number: '991', type: 'Loft', capacity: 2, pricePerNight: 100 })
@@ -420,6 +424,100 @@ async function run() {
       assert.equal(toCsv([{ label: 'Guest', value: (r) => r.name }], [{ name: 'A, "B"' }]), 'Guest\n"A, ""B"""')
     }
     console.log('PASS manager CSV exports and formula-injection guard')
+    {
+      // Two-step sign-in: setup needs the password, a code proves the app works, codes work once,
+      // recovery codes work once, wrong codes lock out like wrong passwords.
+      const totp = require('./totp')
+      const pw = 'local-only-twostep-pass',
+        tf = client()
+      await tf('login', { username: 'twostep1', password: pw, register: true })
+      await tf('twofactor', { action: 'setup', current: 'wrong-password' }, 403)
+      const setup = await tf('twofactor', { action: 'setup', current: pw })
+      assert.match(setup.secret, /^[A-Z2-7]{32}$/)
+      assert.ok(setup.uri.startsWith('otpauth://totp/BookNFeast%3Atwostep1?secret=' + setup.secret))
+      const wrong = totp.code(setup.secret, totp.stepAt()) === '000000' ? '111111' : '000000'
+      await tf('twofactor', { action: 'enable', code: wrong }, 400)
+      const enabled = await tf('twofactor', { action: 'enable', code: totp.code(setup.secret, totp.stepAt()) })
+      assert.equal(enabled.codes.length, 8)
+      assert.equal((await tf('state')).user.twoFactor, true)
+      // Stored encrypted, never as the plain secret; recovery codes stored as hashes.
+      const row = await db.collection('users').findOne({ username: 'twostep1' })
+      assert.ok(row.totp && !row.totp.includes(setup.secret) && !JSON.stringify(row).includes(enabled.codes[0]))
+      assert.equal(totp.open(row.totp), setup.secret)
+      const signIn = (extra, status) => client()('login', { username: 'twostep1', password: pw, ...extra }, status)
+      assert.deepEqual(await signIn({}, 401), { twoFactor: true, error: 'Enter the 6-digit code from your authenticator app, or a recovery code.' })
+      // The code used to turn it on cannot be replayed; the next step's code (clock drift) works once.
+      await signIn({ code: totp.code(setup.secret, totp.stepAt()) }, 401)
+      const next = totp.code(setup.secret, totp.stepAt() + 1)
+      assert.equal((await signIn({ code: next })).username, 'twostep1')
+      await signIn({ code: next }, 401)
+      assert.equal((await signIn({ code: enabled.codes[0] })).username, 'twostep1')
+      await signIn({ code: enabled.codes[0] }, 401)
+      assert.equal((await signIn({ code: enabled.codes[1].toUpperCase().replace('-', ' ') })).username, 'twostep1')
+      // Turning it off needs the password and a valid code.
+      await tf('twofactor', { action: 'disable', current: pw, code: wrong }, 403)
+      await tf('twofactor', { action: 'disable', current: pw, code: enabled.codes[2] })
+      assert.equal((await tf('state')).user.twoFactor, false)
+      assert.equal((await signIn({})).username, 'twostep1')
+      // Wrong codes count as failed sign-ins: after five, even the right code is refused.
+      const again = await tf('twofactor', { action: 'setup', current: pw })
+      await tf('twofactor', { action: 'enable', code: totp.code(again.secret, totp.stepAt()) })
+      for (let i = 0; i < 4; i++) await signIn({ code: '123456' === totp.code(again.secret, totp.stepAt()) ? '654321' : '123456' }, 401)
+      await signIn({ code: 'zzzzz-zzzzz' }, 401)
+      await signIn({ code: totp.code(again.secret, totp.stepAt() + 1) }, 429)
+      // A manager password reset turns two-step sign-in off (staff with a lost phone).
+      const { id } = await db.collection('users').findOne({ username: 'twostep1' })
+      await db.collection('users').updateOne({ id }, { $set: { role: 'desk' } })
+      await live('staff', { action: 'reset', userId: id, password: 'local-only-reset-pass' })
+      assert.equal((await db.collection('users').findOne({ id })).totp, null)
+      await db.collection('loginAttempts').deleteMany({})
+      // The reset also signed the account out everywhere.
+      await tf('state', undefined, 401)
+      await tf('login', { username: 'twostep1', password: 'local-only-reset-pass' })
+      // Without the server key, two-step sign-in is not offered.
+      const key = process.env.BNF_TOTP_KEY
+      delete process.env.BNF_TOTP_KEY
+      assert.equal((await tf('state')).twoFactorAvailable, false)
+      await tf('twofactor', { action: 'setup', current: 'local-only-reset-pass' }, 503)
+      process.env.BNF_TOTP_KEY = key
+    }
+    console.log('PASS two-step sign-in: setup, encrypted secret, codes once, recovery codes, lockout, reset, disable')
+    {
+      // Feature flags switch features off without a code change.
+      process.env.BNF_FLAGS = 'signup=off,guest-ordering=off'
+      assert.deepEqual((await json('public')).features, { signup: false, guestOrdering: false })
+      await client()('login', { username: 'flagged1', password: 'local-only-flag-pass', register: true }, 503)
+      await guest('preview', { kind: 'guest-order', bookingId: 'x', items: [] }, 503)
+      delete process.env.BNF_FLAGS
+      assert.equal((await json('public')).features.signup, true)
+      // Health and readiness need no header or session, and return no data.
+      const ready = await fetch(root + '/api/ready')
+      assert.equal(ready.status, 200)
+      const r = await ready.json()
+      assert.equal(r.ready, true)
+      assert.equal(r.database, 'up')
+      assert.deepEqual(await json('health'), { ok: true, service: 'booknfeast' })
+      assert.match(ready.headers.get('x-request-id'), /^[\w-]{8,}/)
+      // Browser error reports: need the header, are capped per address.
+      const report = (body) => fetch(root + '/api/client-error', { method: 'POST', headers: { 'x-bnf': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((x) => x.json())
+      assert.equal((await fetch(root + '/api/client-error', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 400)
+      for (let i = 0; i < 20; i++) assert.equal((await report({ message: 'test error ' + i, line: i })).ok, true)
+      assert.equal((await report({ message: 'one too many' })).ok, false)
+      // Logs mask secrets and personal fields at any depth.
+      const { redact } = require('./logger')
+      assert.deepEqual(redact({ password: 'p', nested: { token: 't', phone: '9', count: 2 }, path: '/api/x' }), { password: '[redacted]', nested: { token: '[redacted]', phone: '[redacted]', count: 2 }, path: '/api/x' })
+      // Settings checks name the problem, never the value.
+      const config = require('./config')
+      const saved = { ...process.env }
+      Object.assign(process.env, { DATABASE_URL: 'mysql://user:s3cret@host/db', BNF_TOTP_KEY: 'short', BNF_FLAGS: 'signup=maybe' })
+      const v = config.validate()
+      assert.equal(v.errors.length, 3)
+      assert.ok(!JSON.stringify(v).includes('s3cret'))
+      for (const k of ['DATABASE_URL', 'BNF_TOTP_KEY', 'BNF_FLAGS']) if (k in saved) process.env[k] = saved[k]
+      else delete process.env[k]
+      assert.deepEqual(config.validate().errors, [])
+    }
+    console.log('PASS feature flags, health and readiness, browser error reports, log redaction, settings validation')
     if (browser) await require('./browser-test').full(root)
   } finally {
     await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))

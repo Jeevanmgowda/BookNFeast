@@ -119,7 +119,8 @@ async function classify(text) {
     .filter((w) => words.has(w))
     .slice(0, 28)
     .join(' ')
-  if (process.env.GROQ_API_KEY && safe) {
+  // The assistant-cloud flag switches the paid Groq call off; the built-in rules still answer.
+  if (process.env.GROQ_API_KEY && safe && require('./config').flag('assistant-cloud')) {
     try {
       const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',

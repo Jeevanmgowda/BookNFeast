@@ -111,18 +111,59 @@ details {
 .error:empty {
   display: none;
 }
+/* Toasts: success (green), error (red), warning (amber) or plain information. */
 #notice:not(:empty) {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  max-width: min(420px, calc(100vw - 32px));
   background: var(--bg-surface);
+  color: var(--text-primary);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 15px;
-  border-left: 4px solid var(--green);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--accent, var(--green));
+}
+#notice:not(:empty)::before {
+  font-weight: 700;
+  content: 'i';
+}
+#notice[data-type='success']:not(:empty) {
+  border-left-color: var(--green);
+}
+#notice[data-type='success']:not(:empty)::before {
+  content: '✓';
+  color: var(--green);
+}
+#notice[data-type='error']:not(:empty) {
+  border-left-color: var(--red);
+}
+#notice[data-type='error']:not(:empty)::before {
+  content: '!';
+  color: var(--red);
+}
+#notice[data-type='warning']:not(:empty) {
+  border-left-color: var(--orange);
+}
+#notice[data-type='warning']:not(:empty)::before {
+  content: '⚠';
+  color: var(--orange);
+}
+.setup-key {
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+  word-break: break-all;
+}
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 0;
 }
 #matches .btn {
   margin: 4px 2px;
-}
-.guest-banner {
-  background-image: url('/assets/aloo-paratha.jpg');
 }
 .chart {
   display: flex;

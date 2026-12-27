@@ -133,6 +133,7 @@ async function prepare(db, user, p, s) {
   // Guests order to their room while checked in, or ahead for today's dinner table.
   if (kind === 'guest-order') {
     check(user.role === 'guest', 'Access denied', 403)
+    check(require('./config').flag('guest-ordering'), 'Online food ordering is paused right now. Please order with the restaurant staff.', 503)
     const b = await db.collection('bookings').findOne({ id: clean(p.bookingId), owner: user.id }, { session: s })
     check(b, 'Choose one of your reservations', 404)
     const room = b.status === 'checked-in' && b.roomId,

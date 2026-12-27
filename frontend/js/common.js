@@ -126,6 +126,8 @@ const metric = (label, n, sub, dark = false) =>
 // Shared by the guest site (guest.js) and the staff app (admin.js). Each site defines
 // allowed(), shell(), login(), render(), signin() and siteAction().
 let state,
+  // Username and password kept in memory between the two sign-in steps; cleared afterwards.
+  pendingAuth = null,
   page = 'home',
   register = false,
   portal = 'guest',
@@ -161,7 +163,32 @@ const portals = {
   manager: ['Manager', 'Rooms, menu, staff and reports.'],
   staff: ['Staff', 'Front desk and restaurant teams.'],
 }
+// Second sign-in step for accounts with two-step sign-in on.
+function codeDialog(message) {
+  modal.innerHTML = `<div class="modal-header"><h2 class="modal-title" id="modal-title">Two-step sign-in</h2><button aria-label="Close" class="modal-close" data-act="close">✕</button></div>
+  <div class="modal-body auth">
+    <p class="muted">Open your authenticator app and enter the 6-digit code for BookNFeast. Lost your phone? Enter one of your recovery codes.</p>
+    <div class="error" role="alert">${esc(message)}</div>
+    <form id="auth-code" class="stack"><label>Code<input id="auth-code-input" name="code" required autocomplete="one-time-code" inputmode="numeric" maxlength="11" spellcheck="false"></label></form>
+    <small class="muted"><button type="button" class="text-link" data-act="auth-back">Use a different account</button></small>
+  </div>
+  <div class="modal-footer"><button class="btn btn-primary" type="submit" form="auth-code">Verify and sign in</button></div>`
+  if (!modal.open) modal.showModal()
+  $('#auth-code-input').focus()
+}
+// Signs in; when the account has two-step sign-in, asks for the code and keeps the first step.
+async function signinSteps(data) {
+  try {
+    await signin(data)
+    pendingAuth = null
+  } catch (e) {
+    if (!e.data?.twoFactor) throw e
+    pendingAuth = { ...data, code: undefined }
+    codeDialog(data.code ? e.message : '')
+  }
+}
 function authDialog(message = '') {
+  pendingAuth = null
   const signup = portal === 'guest' && register
   modal.innerHTML = `<div class="modal-header"><h2 class="modal-title" id="modal-title">${signup ? 'Create a guest account' : 'Sign in'}</h2><button aria-label="Close" class="modal-close" data-act="close">✕</button></div>
   <div class="modal-body auth">
@@ -176,8 +203,10 @@ function authDialog(message = '') {
       ${signup ? '<small class="muted">At least 10 characters.</small>' : ''}
     </form>
     <small class="muted">${
-      portal === 'guest'
+      portal === 'guest' && (signup || typeof pub === 'undefined' || pub?.features?.signup !== false)
         ? `${signup ? 'Already have an account?' : 'New here?'} <button type="button" class="text-link" data-act="register">${signup ? 'Sign in' : 'Create a guest account'}</button>`
+        : portal === 'guest'
+          ? 'New guest accounts are paused right now.'
         : 'A manager creates staff accounts and resets forgotten passwords.'
     }</small>
   </div>
@@ -200,8 +229,38 @@ function settings() {
       `<form id="password" class="stack">${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}${field('New password', 'password', '', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<small class="muted">10 to 72 characters. Saving signs you out on your other devices.</small><button class="btn btn-primary">Save password</button></form>`,
     ) +
     card('Devices', `<p class="muted">Sign-ins last 8 hours.</p>${btn('Sign out other devices', 'sessions')}`) +
+    (state.twoFactorAvailable ? twoFactorCard(u) : '') +
     (manager() ? card('Staff accounts', `<p class="muted">Rename staff, reset their passwords, or switch accounts off.</p>${btn('Open Staff', 'nav', 'mini', 'staff')}`) : '') +
     '</div>'
+  )
+}
+function twoFactorCard(u) {
+  return card(
+    'Two-step sign-in',
+    u.twoFactor
+      ? `<p><span class="tag tag-success">On</span> Signing in asks for a code from your authenticator app.</p>
+        <form id="tf-disable" class="stack">${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}${field('Code or recovery code', 'code', '', 'text', 'autocomplete="one-time-code" inputmode="numeric" maxlength="11"')}<button class="btn">Turn off two-step sign-in</button></form>`
+      : `<p class="muted">Add a second step to signing in: a 6-digit code from an authenticator app such as Google Authenticator, Microsoft Authenticator or 1Password.${u.role === 'guest' ? '' : ' Recommended for staff and manager accounts.'}</p>
+        <form id="tf-setup" class="stack">${field('Current password', 'current', '', 'password', 'autocomplete="current-password"')}<button class="btn btn-primary">Set up two-step sign-in</button></form>`,
+  )
+}
+function twoFactorSetup(r) {
+  const key = r.secret.match(/.{1,4}/g).join(' ')
+  dialog(
+    'Set up two-step sign-in',
+    `<ol class="stack">
+      <li>In your authenticator app, add an account. On this phone you can <a class="text-link" href="${esc(r.uri)}">open the app directly</a>; otherwise choose “enter a setup key” and type:<p><code class="setup-key">${esc(key)}</code></p><small class="muted">Account: BookNFeast · time-based</small></li>
+      <li>Enter the 6-digit code the app shows.</li>
+    </ol>
+    <form id="tf-enable" class="stack">${field('Code', 'code', '', 'text', 'autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9 ]{6,7}"')}<button class="btn btn-primary">Turn on</button></form>`,
+  )
+}
+function recoveryDialog(codes) {
+  dialog(
+    'Save your recovery codes',
+    `<p>Each code signs you in once if you lose your phone. Keep them somewhere safe, such as a password manager. They will not be shown again.</p>
+    <ul class="recovery-codes">${codes.map((c) => `<li><code>${esc(c)}</code></li>`).join('')}</ul>
+    <div class="flex">${btn('Copy codes', 'copy-codes', '', codes.join(' '))}${btn('I have saved them', 'close', 'primary')}</div>`,
   )
 }
 async function api(path, body) {
@@ -212,18 +271,23 @@ async function api(path, body) {
   })
   const data = await r.json()
   if (r.status === 401 && state) login()
-  if (!r.ok) throw Object.assign(Error(data.error), { status: r.status })
+  if (!r.ok) throw Object.assign(Error(data.error), { status: r.status, data })
   return data
 }
-function notice(msg) {
+// type: 'success', 'error', 'warning' or 'info'. Errors are announced at once by screen
+// readers and stay up longer, so there is time to read them.
+function notice(msg, type = 'info') {
   clearTimeout(timer)
-  $('#notice').textContent = msg
-  timer = setTimeout(() => ($('#notice').textContent = ''), 4800)
+  const el = $('#notice')
+  el.dataset.type = type
+  el.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite')
+  el.textContent = msg
+  timer = setTimeout(() => (el.textContent = ''), type === 'error' ? 8000 : 4800)
 }
 function error(e) {
   let el = modal.open ? modal.querySelector('.error') : app.querySelector('.error')
   if (el) el.textContent = e.message
-  else notice(e.message)
+  else notice(e.message, 'error')
 }
 function dialog(title, body) {
   modal.innerHTML = `<div class="modal-header"><h2 id="modal-title" class="modal-title">${esc(title)}</h2><div class="flex"><button aria-label="Close" class="modal-close" data-act="close">✕</button></div></div><div class="modal-body stack"><div class="error" role="alert"></div>${body}</div>`
@@ -281,6 +345,24 @@ function stay(b, asRow = false) {
     tag(b.status) + actions + slip,
   )
 }
+// Uncaught errors go to the server's logs (POST /api/client-error), at most five per page load,
+// so a broken page shows up in monitoring rather than only on a guest's screen.
+let reported = 0
+function reportError(message, source, line, stack) {
+  if (reported++ >= 5) return
+  fetch('/api/client-error', {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', 'X-BNF': '1' },
+    body: JSON.stringify({ message: String(message).slice(0, 300), source, line, stack: String(stack || '').slice(0, 1500), page: location.pathname }),
+  }).catch(() => {})
+}
+addEventListener('error', (e) => reportError(e.message, e.filename, e.lineno, e.error?.stack))
+addEventListener('unhandledrejection', (e) => {
+  // Failed API calls already show their message to the user; only report real code errors.
+  if (e.reason?.status) return
+  reportError(e.reason?.message || e.reason, '', 0, e.reason?.stack)
+})
 // Printing copies the open receipt into #print-area, a direct child of <body>, and print CSS
 // leaves out everything else. Left inside the dialog, it was cut to the dialog's height and the
 // hidden page behind it still printed as blank pages. Ctrl+P takes the same path. The copy is
@@ -813,7 +895,7 @@ async function action(k, v) {
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
-      return notice('Downloaded ' + filename)
+      return notice('Downloaded ' + filename, 'success')
     }
     case 'sales': {
       const day = state.report.recent.find((r) => r.date === v)
@@ -845,6 +927,11 @@ async function action(k, v) {
     case 'register':
       register = !register
       return authDialog()
+    case 'auth-back':
+      return authDialog()
+    case 'copy-codes':
+      await navigator.clipboard.writeText(v)
+      return notice('Recovery codes copied', 'success')
     case 'reveal': {
       const input = $('#auth-pass'),
         show = input.type === 'password'
@@ -854,7 +941,7 @@ async function action(k, v) {
     }
     case 'sessions':
       await api('account', { action: 'sessions' })
-      return notice('Signed out on your other devices')
+      return notice('Signed out on your other devices', 'success')
     case 'staff-rename':
       return dialog(
         'Rename staff account',
@@ -863,7 +950,7 @@ async function action(k, v) {
     case 'staff-reset':
       return dialog(
         'Reset staff password',
-        `<form id="reset" class="stack"><input type="hidden" name="userId" value="${esc(v)}">${field('New password', 'password', '', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<small>The account is signed out everywhere. Share the new password in person.</small><button class="btn btn-primary">Reset password</button></form>`,
+        `<form id="reset" class="stack"><input type="hidden" name="userId" value="${esc(v)}">${field('New password', 'password', '', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<small>The account is signed out everywhere and two-step sign-in is turned off, so staff who lost their phone can set it up again. Share the new password in person.</small><button class="btn btn-primary">Reset password</button></form>`,
       )
     case 'edit': {
       const x = state[page].find((y) => y.id === v)
@@ -884,7 +971,7 @@ async function action(k, v) {
     case 'delete-confirm':
       await api('catalog/delete', { collection: page, id: v })
       modal.close()
-      notice('Deleted')
+      notice('Deleted', 'success')
       return refresh()
     case 'older': {
       const key = v === 'bookings' ? 'checkIn' : 'createdAt'
@@ -964,7 +1051,7 @@ async function action(k, v) {
       cart = []
       // basket only exists on the guest site, where guest-order reviews come from.
       if (review.kind === 'guest-order') basket = {}
-      notice('Confirmed · ' + review.id.slice(0, 8))
+      notice('Confirmed · ' + review.id.slice(0, 8), 'success')
       // Guests see a confirmation page with the reference; staff go to the bookings list.
       if (guest() && ['room', 'dinner', 'both'].includes(review.kind)) {
         done = review
@@ -982,17 +1069,34 @@ async function submit(form) {
   const f = Object.fromEntries(new FormData(form))
   switch (form.id) {
     case 'auth':
-      return signin({ ...f, portal, register: portal === 'guest' && register })
+      return signinSteps({ ...f, portal, register: portal === 'guest' && register })
+    case 'auth-code':
+      if (!pendingAuth) return authDialog()
+      return signinSteps({ ...pendingAuth, code: f.code })
+    case 'tf-setup':
+      return twoFactorSetup(await api('twofactor', { action: 'setup', current: f.current }))
+    case 'tf-enable': {
+      const r = await api('twofactor', { action: 'enable', code: f.code })
+      state.user.twoFactor = true
+      render('settings')
+      notice('Two-step sign-in is on. Your other devices were signed out.', 'success')
+      return recoveryDialog(r.codes)
+    }
+    case 'tf-disable':
+      await api('twofactor', { action: 'disable', ...f })
+      state.user.twoFactor = false
+      notice('Two-step sign-in is off', 'warning')
+      return render('settings')
     case 'username': {
       const r = await api('account', { action: 'username', ...f })
       state.user.username = r.username
-      notice('Username changed to ' + r.username)
+      notice('Username changed to ' + r.username, 'success')
       return render('settings')
     }
     case 'rename':
       await api('staff', { action: 'rename', ...f })
       modal.close()
-      notice('Account renamed')
+      notice('Account renamed', 'success')
       return refresh()
     case 'catalog':
       await api('catalog', { collection: page, ...f })
@@ -1015,7 +1119,7 @@ async function submit(form) {
       return ask(f.message)
     case 'password':
       await api('password', f)
-      notice('Password changed')
+      notice('Password changed', 'success')
       return render('settings')
     case 'edit': {
       // The field is not called "id": a control named id would shadow form.id.
@@ -1027,7 +1131,7 @@ async function submit(form) {
     case 'reset':
       await api('staff', { action: 'reset', ...f })
       modal.close()
-      return notice('Password reset')
+      return notice('Password reset', 'success')
     default:
       if (typeof siteSubmit === 'function') return siteSubmit(form.id, f)
   }

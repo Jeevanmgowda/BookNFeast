@@ -27,6 +27,14 @@ async function run(session, sql, params = []) {
 const quote = (s) => '"' + s + '"'
 const ops = { $gt: '>', $gte: '>=', $lt: '<', $lte: '<=' }
 // Translate the filter shapes the app uses into SQL over the doc column.
+// Field names are written into the SQL as literals, never as parameters, so the planner can use
+// the expression indexes below (an index on doc->>'token' only serves a query that says
+// doc->>'token'). Names come from code, not from requests; field() still refuses anything but a
+// plain identifier.
+const field = (k) => {
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,40}$/.test(k)) throw Error('Unsupported field name')
+  return "doc->>'" + k + "'"
+}
 function where(filter = {}, params) {
   const add = (v) => '$' + params.push(v)
   const equal = {},
@@ -35,18 +43,22 @@ function where(filter = {}, params) {
     if (k === '_id') parts.push('_id = ' + add(v))
     else if (v && typeof v === 'object' && !(v instanceof Date) && !Array.isArray(v))
       for (const [op, x] of Object.entries(v)) {
-        if (op === '$in') parts.push(add(JSON.stringify(x)) + '::jsonb @> jsonb_build_array(doc->' + add(k) + '::text)')
-        else if (op === '$regex') parts.push('doc->>' + add(k) + '::text ~ ' + add(x))
-        else if (op === '$ne') parts.push('doc->>' + add(k) + '::text IS DISTINCT FROM ' + add(String(x)))
+        if (op === '$in') parts.push(add(JSON.stringify(x)) + '::jsonb @> jsonb_build_array(' + field(k).replace('->>', '->') + ')')
+        else if (op === '$regex') parts.push(field(k) + ' ~ ' + add(x))
+        else if (op === '$ne') parts.push(field(k) + ' IS DISTINCT FROM ' + add(String(x)))
         else if (ops[op]) {
-          const field = '(doc->>' + add(k) + '::text)'
-          if (typeof x === 'number') parts.push(field + '::numeric ' + ops[op] + ' ' + add(x))
-          else if (x instanceof Date)
-            parts.push(field + '::timestamptz ' + ops[op] + ' ' + add(x.toISOString()) + '::timestamptz')
-          else parts.push(field + ' ' + ops[op] + ' ' + add(String(x)))
+          const f = '(' + field(k) + ')'
+          if (typeof x === 'number') parts.push(f + '::numeric ' + ops[op] + ' ' + add(x))
+          else if (x instanceof Date) parts.push(f + '::timestamptz ' + ops[op] + ' ' + add(x.toISOString()) + '::timestamptz')
+          else parts.push(f + ' ' + ops[op] + ' ' + add(String(x)))
         } else throw Error('Unsupported filter ' + op)
       }
-    else equal[k] = v
+    else {
+      // Text equality lets an index answer; the containment test below keeps the exact JSON
+      // match (a number 2 does not equal the string "2").
+      if (typeof v === 'string' || typeof v === 'number') parts.push(field(k) + ' = ' + add(String(v)))
+      equal[k] = v
+    }
   }
   if (Object.keys(equal).length) parts.push('doc @> ' + add(JSON.stringify(equal)) + '::jsonb')
   return parts.join(' AND ') || 'true'
@@ -188,12 +200,23 @@ const keys = {
   reservations: 'id',
   loginAttempts: 'username',
 }
+// Lookup indexes for the fields the code filters on (see the find/findOne calls in actions.js,
+// operations.js and server.js). Created with IF NOT EXISTS, so existing databases gain them on the
+// next start without any data change.
 const lookups = [
   ['bookings', 'checkIn'],
+  ['bookings', 'owner'],
+  ['bookings', 'roomId'],
   ['orders', 'completedAt'],
+  ['orders', 'createdAt'],
+  ['orders', 'owner'],
+  ['orders', 'tableId'],
   ['reservations', 'date'],
+  ['reservations', 'tableId'],
   ['claims', 'bookingId'],
   ['sessions', 'expires'],
+  ['sessions', 'id'],
+  ['users', 'id'],
   ['drafts', 'expires'],
 ]
 async function initialize() {
