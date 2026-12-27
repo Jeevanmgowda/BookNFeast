@@ -3,6 +3,9 @@ const assert = require('node:assert/strict')
 const path = require('path')
 const os = require('os')
 const shot = (p, name) => p.screenshot({ path: path.join(os.tmpdir(), 'bnf-' + name + '.png') })
+// No sideways scroll. Right after a resize or navigation, charts and grids can be wider for a
+// frame or two while they reflow, so wait up to 3 s for the settled layout a person sees.
+const fitsPhone = (p) => p.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 3000 }).then(() => true, () => false)
 async function session(root, fn) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', headless: true })
   try {
@@ -208,7 +211,7 @@ async function full(root) {
     for (const page of ['dashboard', 'bookings', 'rooms']) {
       await p.goto(root + '/admin/#/' + page)
       await p.waitForLoadState('networkidle')
-      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), page + ' fits a phone')
+      assert.ok(await fitsPhone(p), page + ' fits a phone')
     }
     assert.equal(await p.locator('.records thead').first().isVisible(), false)
     await shot(p, 'desk-mobile')
@@ -257,7 +260,7 @@ async function full(root) {
     await shot(p, 'guest-dish')
     await p.screenshot({ path: path.join(os.tmpdir(), 'bnf-guest-home.png'), fullPage: true })
     await p.setViewportSize({ width: 390, height: 844 })
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.ok(await fitsPhone(p))
     await p.screenshot({ path: path.join(os.tmpdir(), 'bnf-guest-home-mobile.png'), fullPage: true })
     // Phone menu opens, and a section link scrolls to the menu and closes it.
     await p.locator('#nav-toggle').click()
@@ -309,7 +312,7 @@ async function full(root) {
     await p.reload()
     await see('Your upcoming reservations')
     await shot(p, 'guest-mobile')
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.ok(await fitsPhone(p))
     console.log('PASS appearance themes, modes and persistence, staff dashboards by role, hash routing, chat, guest site booking on mobile', os.tmpdir())
   })
 }
