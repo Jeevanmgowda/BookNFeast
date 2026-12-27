@@ -1,8 +1,12 @@
 # BookNFeast
 
-Live site: [booknfeast.vercel.app](https://booknfeast.vercel.app) · staff dashboard at [/admin](https://booknfeast.vercel.app/admin/).
+Book a room and a dinner table for the same trip. Both the guest portal and the staff dashboard use the same Express API to check availability, so a booking made at reception affects what guests can reserve online.
 
-BookNFeast serves a hotel and restaurant from the same Express application. The staff workspace and guest portal share reservation checks. The API serves the HTML, CSS and JavaScript from the same origin. Use Node.js 22 or 24 and npm.
+[Guest portal](https://booknfeast.vercel.app/) · [Staff sign-in](https://booknfeast.vercel.app/admin/) · [Setup](#set-up-the-persistent-server) · [Send feedback](https://github.com/Jeevanmgowda/BookNFeast/issues)
+
+## Explore the booking flow
+
+Browse rooms and menus without signing in. With a guest account, select dates and a dinner time, then review the booking before confirming. Staff accounts have separate tools for arrivals, seating and orders. Use fictional details when reporting a problem.
 
 ## Two sites, one server
 
@@ -20,6 +24,8 @@ BookNFeast serves a hotel and restaurant from the same Express application. The 
 A new database starts empty. The setup checklist has an **Add standard catalog** button that adds sample rooms by category with photos, tables, a menu with photos, guests and staff, so a fresh install can be shown straight away.
 
 ## Set up the persistent server
+
+Use Node.js 22 or 24 and npm. Run `npm --prefix backend ci` from the repository root to install the server dependencies. Run the remaining npm commands from that same directory.
 
 1. Create a free Postgres database. On Vercel, add [Neon from the Vercel Marketplace](https://vercel.com/marketplace/neon) and connect it to the project; it sets DATABASE_URL for you. Elsewhere, any Postgres 14+ works. The app creates the schema booknfeast_live with one JSONB document table per collection. Reserve that name for this installation.
 2. Add the settings from backend/.env.example to backend/.env, retaining any legacy settings separately. The app reads DATABASE_URL. Never commit the real file. Set BNF_ADMIN_PASSWORD to a unique password of at least 12 characters for the initial admin.
