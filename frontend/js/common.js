@@ -281,7 +281,21 @@ function stay(b, asRow = false) {
     tag(b.status) + actions + slip,
   )
 }
-// Printable booking confirmation or restaurant bill. Print CSS shows only .receipt.
+// Printing copies the open receipt into #print-area, a direct child of <body>, and print CSS
+// leaves out everything else. Left inside the dialog, it was cut to the dialog's height and the
+// hidden page behind it still printed as blank pages. Ctrl+P takes the same path. The copy is
+// not removed after printing (some browsers send afterprint before drawing the page); it stays
+// hidden on screen and is replaced, or removed, the next time anything prints.
+addEventListener('beforeprint', () => {
+  document.getElementById('print-area')?.remove()
+  const r = (modal.open && modal.querySelector('.receipt')) || app.querySelector('.receipt')
+  if (!r) return
+  const area = document.createElement('div')
+  area.id = 'print-area'
+  area.appendChild(r.cloneNode(true))
+  document.body.appendChild(area)
+})
+// Printable booking confirmation or restaurant bill.
 function receipt(id) {
   const b = (state.bookings || []).find((x) => x.id === id)
   const o = !b && (state.orders || []).find((x) => x.id === id)
@@ -488,15 +502,18 @@ function setStep(n) {
   if (el) el.outerHTML = steps(n)
 }
 // Dishes, then subtotal, GST and total: the same lines on reviews and receipts.
-const orderLines = (o) =>
-  o.items
-    ? o.items.map((i) => line(esc(i.name) + ' × ' + i.qty, money(i.price * i.qty))).join('') +
-      line('Subtotal', money(o.subtotal ?? o.items.reduce((a, i) => a + i.qty * i.price, 0))) +
-      line('GST 5%', money(o.tax ?? o.total - o.subtotal)) +
-      line('<b>Total</b>', '<b>' + money(o.total) + '</b>')
-    : o.total != null
-      ? line('<b>Total</b>', '<b>' + money(o.total) + '</b>')
-      : ''
+// Older orders may lack subtotal and tax, so both are worked out from the dishes and the total.
+function orderLines(o) {
+  if (!o.items) return o.total != null ? line('<b>Total</b>', '<b>' + money(o.total) + '</b>') : ''
+  const subtotal = o.subtotal ?? o.items.reduce((a, i) => a + i.qty * i.price, 0)
+  const total = o.total ?? subtotal + (o.tax ?? Math.round(subtotal * 0.05))
+  return (
+    o.items.map((i) => line(esc(i.name) + ' × ' + i.qty, money(i.price * i.qty))).join('') +
+    line('Subtotal', money(subtotal)) +
+    line('GST 5%', money(o.tax ?? total - subtotal)) +
+    line('<b>Total</b>', '<b>' + money(total) + '</b>')
+  )
+}
 const servedTo = (o) => (o.roomNumber ? 'Room ' + esc(o.roomNumber) + ' · room service' : 'Table ' + esc(o.tableNumber) + (o.owner && o.time ? ' · pre-order for ' + esc(o.time) : ''))
 // Sections animate in only when the page changes, not on every redraw (refresh, basket +/−).
 function entering(name) {
@@ -520,7 +537,7 @@ function confirmation(r) {
     `<section class="card receipt booking-done"><div class="done-mark" aria-hidden="true">✓</div><h2 class="card-title">Reservation confirmed</h2>
     <p>Booking reference <strong>${esc(r.id.slice(0, 8).toUpperCase())}</strong> · ${esc(r.kind === 'both' ? 'Room + dinner' : r.kind === 'room' ? 'Room' : 'Dinner')}</p>
     <div>${summaryOf(r.data)}</div><small>Change or cancel it in My reservations.</small>
-    <div class="flex">${btn('View my reservations', 'nav', 'primary', 'bookings')}${btn('Print confirmation', 'print-now')}</div></section>`
+    <div class="flex no-print">${btn('View my reservations', 'nav', 'primary', 'bookings')}${btn('Print confirmation', 'print-now')}</div></section>`
   )
 }
 function book() {

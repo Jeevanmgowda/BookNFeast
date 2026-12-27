@@ -284,23 +284,51 @@ body.guest-site {
 .receipt-head small {
   display: block;
 }
+#print-area {
+  display: none;
+}
+@page {
+  margin: 14mm;
+}
 @media print {
-  body * {
-    visibility: hidden;
+  /* Only the copied receipt prints, in black on white, on as many pages as it needs. */
+  body:has(> #print-area) > :not(#print-area) {
+    display: none !important;
   }
-  .receipt,
-  .receipt * {
-    visibility: visible;
+  html:has(body > #print-area),
+  body:has(> #print-area) {
+    display: block !important;
+    background: #fff !important;
+    height: auto !important;
+    overflow: visible !important;
   }
-  .receipt {
-    position: fixed;
-    inset: 0;
-    padding: 24px;
-    background: #fff;
+  #print-area {
+    display: block;
+    width: 100%;
     color: #000;
+    font-size: 12pt;
   }
-  dialog::backdrop {
+  #print-area .receipt {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
     background: none;
+    animation: none;
+  }
+  #print-area * {
+    color: #000 !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  #print-area .line {
+    border-color: #bbb;
+    break-inside: avoid;
+  }
+  #print-area .no-print,
+  #print-area .done-mark {
+    display: none !important;
   }
 }
 /* Sign-in: choose Guest, Manager or Staff, then username and password. */

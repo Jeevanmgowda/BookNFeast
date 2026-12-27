@@ -161,6 +161,18 @@ async function full(root) {
     await p.getByText(/^Restaurant bill/).first().waitFor()
     await see('Subtotal')
     await shot(p, 'bill')
+    // Printing shows the whole receipt and nothing else: every line, no dialog height limit, no page behind it.
+    await p.evaluate(() => dispatchEvent(new Event('beforeprint')))
+    await p.emulateMedia({ media: 'print' })
+    const printed = await p.evaluate(() => ({
+      lines: document.querySelectorAll('#print-area .line').length,
+      shown: document.querySelectorAll('#modal .receipt .line').length,
+      others: [...document.body.children].filter((e) => e.id !== 'print-area' && getComputedStyle(e).display !== 'none').length,
+      buttons: [...document.querySelectorAll('#print-area button')].filter((e) => e.offsetParent).length,
+    }))
+    await p.emulateMedia({ media: 'screen' })
+    assert.ok(printed.shown > 3)
+    assert.deepEqual(printed, { lines: printed.shown, shown: printed.shown, others: 0, buttons: 0 })
     await click('Close')
     await click('Sign Out')
     await p.waitForTimeout(500)
