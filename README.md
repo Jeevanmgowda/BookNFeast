@@ -2,7 +2,7 @@
 
 Book a room and a dinner table for the same trip. Both the guest portal and the staff dashboard use the same Express API to check availability, so a booking made at reception affects what guests can reserve online.
 
-[Guest portal](https://booknfeast.vercel.app/) · [Staff sign-in](https://booknfeast.vercel.app/admin/) · [Setup](#set-up-the-persistent-server) · [Send feedback](https://github.com/Jeevanmgowda/BookNFeast/issues)
+[Guest portal](https://booknfeast-9s17.onrender.com/) · [Staff sign-in](https://booknfeast-9s17.onrender.com/admin/) · [Setup](#set-up-the-persistent-server) · [Send feedback](https://github.com/Jeevanmgowda/BookNFeast/issues)
 
 ## Explore the booking flow
 
@@ -81,4 +81,4 @@ The guest site is frontend/index.html with js/guest.js. The staff dashboard is f
 - **Pull requests:** every change reaches `main` through a PR that passes the `test` workflow and gets one teammate's review.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
 - **Tags:** each release on `main` is tagged `vMAJOR.MINOR.PATCH`.
-- **Deploys:** production deploys are built from a commit on `main` on GitHub, never from a local folder, so every deploy maps to a commit. Vercel is linked to this repository: every push to `main` deploys to production automatically, and pull requests get a preview link.
+- **Deploys:** production deploys are built from a commit on `main` on GitHub, never from a local folder, so every deploy maps to a commit. Render is linked to this repository: every push to `main` deploys to production automatically. Pull requests do not get a preview, so check them on a local build.

@@ -2,4 +2,4 @@ User-agent: *
 Disallow: /admin
 Disallow: /api
 
-Sitemap: https://booknfeast.vercel.app/sitemap.xml
+Sitemap: https://booknfeast-9s17.onrender.com/sitemap.xml

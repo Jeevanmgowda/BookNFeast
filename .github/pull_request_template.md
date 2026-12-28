@@ -4,7 +4,7 @@
 ## How it was tested
 - [ ] `npm test` passes
 - [ ] `npm run test:browser` passes (for UI changes)
-- [ ] Checked on the Vercel preview deploy
+- [ ] Checked on a local build
 
 ## Checklist
 - [ ] Branch named `feat/…`, `fix/…` or `docs/…`, commits follow Conventional Commits

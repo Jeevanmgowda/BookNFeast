@@ -145,7 +145,7 @@ Production numbers will differ with Neon's region and cold starts. The live site
    - Sign in as the manager and turn on two-step sign-in.
    - Ask each staff member to do the same.
 7. **Monitoring:**
-   - Point an uptime monitor at `https://booknfeast.vercel.app/api/ready`.
+   - Point an uptime monitor at `https://booknfeast-9s17.onrender.com/api/ready`.
    - In Vercel Logs, save a filter for `"level":"error"`.
 8. **Backups:**
    - Confirm the Neon project's history retention.
