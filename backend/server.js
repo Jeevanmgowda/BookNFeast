@@ -1,6 +1,6 @@
 const express = require('express')
 const path = require('path')
-const bcrypt = require('bcryptjs')
+const bcrypt = require('bcrypt')
 const { randomUUID, randomBytes, createHash } = require('crypto')
 const { getDb, initialize } = require('./db')
 const totp = require('./totp')
@@ -117,14 +117,39 @@ app.get(
   }),
 )
 // Public guest-site data: room types and the available menu, nothing personal.
-app.get(
-  '/api/public',
-  route(async () => {
-    const db = await ready()
+// Every visitor asks for the same lists, so they are kept in memory. Any write to rooms or menu
+// items by this process makes the copy out of date at once. Changes made elsewhere (SQL run by
+// hand, a second server) show within a minute of traffic: after 60 s the copy is still served
+// while a new one loads, after 10 minutes it is not used. Vercel runs many instances: no copy.
+let listing
+function publicLists(db) {
+  const version = db.version('rooms', 'menuItems')
+  const load = () => {
+    const entry = { version, at: Date.now() }
+    entry.data = loadPublicLists(db)
+    return entry
+  }
+  if (process.env.VERCEL) return loadPublicLists(db)
+  const age = Date.now() - (listing?.at ?? 0)
+  if (!listing || listing.version !== version || age > 600000) {
+    const entry = (listing = load())
+    // A failed load is not kept; the next visitor tries again.
+    entry.data.catch(() => listing === entry && (listing = null))
+  } else if (age > 60000 && !listing.refreshing) {
+    const old = listing,
+      entry = load()
+    old.refreshing = true
+    entry.data.then(
+      () => listing === old && (listing = entry),
+      () => (old.refreshing = false),
+    )
+  }
+  return listing.data
+}
+async function loadPublicLists(db) {
     // Rooms in maintenance are not bookable, so they must not set the public
     // "from" price or appear as an available room type.
-    // The two lists are independent: one round trip to the database, not two.
-    const [rooms, menu] = await Promise.all([db.collection('rooms').find({ status: { $ne: 'maintenance' } }).toArray(), db.collection('menuItems').find({ available: true }).toArray()])
+    const [rooms, menu] = await db.batch([db.collection('rooms').find({ status: { $ne: 'maintenance' } }), db.collection('menuItems').find({ available: true })])
     const types = {}
     for (const r of rooms) {
       const t = (types[r.type] ||= { type: r.type, from: r.pricePerNight, capacity: r.capacity, rooms: 0, amenities: r.amenities || '' })
@@ -133,11 +158,13 @@ app.get(
       t.rooms++
     }
     return {
-      features: { signup: config.flag('signup'), guestOrdering: config.flag('guest-ordering') },
       rooms: Object.values(types).sort((a, b) => a.from - b.from),
       menu: menu.map(({ name, category, price, description, veg }) => ({ name, category, price, description: description || '', veg: typeof veg === 'boolean' ? veg : null })),
     }
-  }),
+}
+app.get(
+  '/api/public',
+  route(async () => ({ features: { signup: config.flag('signup'), guestOrdering: config.flag('guest-ordering') }, ...(await publicLists(await ready())) })),
 )
 // A custom header forces a CORS preflight, so other sites cannot send these requests.
 app.use('/api', async (req, res, next) => {
@@ -192,10 +219,8 @@ const { search } = require('./search')
 const address = (req) => String((process.env.VERCEL && req.headers['x-vercel-forwarded-for']) || req.socket.remoteAddress || '').split(',')[0].trim()
 // Counters in 15-minute windows, stored in loginAttempts under a key such as "name|address".
 const WINDOW_MS = 900000
-async function tooMany(db, key, max) {
-  const r = await db.collection('loginAttempts').findOne({ username: key })
-  return !!r && r.start > Date.now() - WINDOW_MS && r.count >= max
-}
+const over = (r, max) => !!r && r.start > Date.now() - WINDOW_MS && r.count >= max
+const tooMany = async (db, key, max) => over(await db.collection('loginAttempts').findOne({ username: key }), max)
 async function bump(db, key) {
   const c = db.collection('loginAttempts')
   const r = await c.findOne({ username: key })
@@ -237,12 +262,44 @@ async function secondStep(db, u, input) {
   if (left.length === (u.recovery || []).length) return false
   return (await users.updateOne({ id: u.id, totpStep: u.totpStep }, { $set: { recovery: left } })).matchedCount === 1
 }
+// The account each session cookie belonged to when last seen. Only a guess that saves a round
+// trip: the page data is loaded for that account together with the session row, and thrown away
+// unless the row is still there and matches. It never signs anyone in by itself.
+const seen = new Map()
+function remember(token, user) {
+  if (seen.size >= 1000) seen.delete(seen.keys().next().value)
+  seen.set(token, identity(user))
+}
+const sessionOf = (token) => ({ token, expires: { $gt: new Date() } })
+// The page data for the request's session, or null when it is not signed in.
+async function signedInState(req) {
+  if (!cookie(req)) return null
+  const { db } = req,
+    token = hash(cookie(req)),
+    guess = seen.get(token)
+  if (guess) {
+    const data = await state({ user: guess, db }, db.collection('sessions').find(sessionOf(token)))
+    if (data) {
+      req.user = guess
+      return data
+    }
+    seen.delete(token)
+  }
+  const user = await db.collection('sessions').findOne(sessionOf(token))
+  if (!user) return null
+  req.user = user
+  remember(token, user)
+  return state({ user, db })
+}
+// The tables exist: asked until the first yes, then remembered.
+let schemaReady = false
 api.post(
   '/login',
   route(async (req, res) => {
     const { db } = req,
       { username, password, register, portal } = req.body
-    check(await db.collection('rooms').indexExists('number_1'), 'Run database setup first', 503)
+    schemaReady ||= await db.collection('rooms').indexExists('number_1')
+    check(schemaReady, 'Run database setup first', 503)
     let u
     const ip = address(req)
     if (register) {
@@ -257,13 +314,12 @@ api.post(
       // and per address, so one network cannot try passwords across many accounts.
       const userKey = name + '|' + ip,
         ipKey = 'ip:' + ip
-      check(!(await tooMany(db, userKey, 5)) && !(await tooMany(db, ipKey, 30)), 'Too many failed sign-ins. Try again in 15 minutes.', 429)
-      u = await db.collection('users').findOne({ username: name })
+      const attempts = (key) => db.collection('loginAttempts').find({ username: key }).limit(1)
+      const [[byUser], [byIp], [found]] = await db.batch([attempts(userKey), attempts(ipKey), db.collection('users').find({ username: name }).limit(1)])
+      check(!over(byUser, 5) && !over(byIp, 30), 'Too many failed sign-ins. Try again in 15 minutes.', 429)
+      u = found
       const ok = u && u.active !== false && typeof password === 'string' && (await bcrypt.compare(password, u.hash))
-      if (!ok) {
-        await bump(db, userKey)
-        await bump(db, ipKey)
-      }
+      if (!ok) await Promise.all([bump(db, userKey), bump(db, ipKey)])
       check(ok, 'Check username and password', 401)
       // The choice never grants a role: it only has to match the account's own.
       if (portals[portal] && !portals[portal].includes(u.role))
@@ -279,11 +335,13 @@ api.post(
         }
       }
       // Clear the failure count only once every step has passed.
-      await db.collection('loginAttempts').deleteMany({ username: userKey })
+      if (byUser) await db.collection('loginAttempts').deleteMany({ username: userKey })
     }
+    // Expired rows are already refused everywhere, so removing them need not hold up the sign-in.
+    // Vercel stops an instance once it has answered, so there it is awaited.
     const stale = { expires: { $lt: new Date() } }
-    await db.collection('sessions').deleteMany(stale)
-    await db.collection('drafts').deleteMany(stale)
+    const sweep = Promise.all(['sessions', 'drafts'].map((c) => db.collection(c).deleteMany(stale))).catch((e) => log.warn('sweep', { requestId: req.id, error: e }))
+    if (process.env.VERCEL) await sweep
     const token = randomBytes(32).toString('hex')
     await db
       .collection('sessions')
@@ -293,6 +351,7 @@ api.post(
         token: hash(token),
         expires: new Date(Date.now() + 28800000),
       })
+    remember(hash(token), u)
     res.cookie('bnf', token, {
       httpOnly: true,
       sameSite: 'strict',
@@ -306,16 +365,19 @@ api.post(
 // instead of the 401 that /state gives, so a normal visit logs no error in the browser console.
 api.get(
   '/session',
+  route(async (req) => (await signedInState(req)) || { user: null }),
+)
+api.get(
+  '/state',
   route(async (req) => {
-    const user = await req.db.collection('sessions').findOne({ token: hash(cookie(req)), expires: { $gt: new Date() } })
-    return user ? state({ user, db: req.db }) : { user: null }
+    const data = await signedInState(req)
+    check(data, 'Please sign in again', 401)
+    return data
   }),
 )
 api.use(async (req, res, next) => {
   try {
-    req.user = await req.db
-      .collection('sessions')
-      .findOne({ token: hash(cookie(req)), expires: { $gt: new Date() } })
+    req.user = cookie(req) && (await req.db.collection('sessions').findOne(sessionOf(hash(cookie(req)))))
     check(req.user, 'Please sign in again', 401)
     next()
   } catch (e) {
@@ -419,7 +481,6 @@ api.post(
     return { ok: true }
   }),
 )
-api.get('/state', route(state))
 api.post(
   '/options',
   route((req) => options(req.db, req.body)),
@@ -479,10 +540,20 @@ app.use((e, req, res, next) => {
       ...(!bad && e.code !== 11000 && { requestId: req.id }),
     })
 })
+// Opens two database connections and loads the public lists, so the first visitor after a start
+// does not wait for them. If it fails the server still runs, and requests connect as usual.
+async function warm() {
+  if (!process.env.DATABASE_URL) return
+  const db = await getDb()
+  await Promise.all([db.command(), publicLists(db)])
+}
 // Outside Vercel: stop taking new connections on SIGTERM, let running requests finish, then close
 // the database pool, so a redeploy does not cut requests off.
 if (require.main === module) {
-  const server = app.listen(process.env.PORT || 3000, () => log.info('listening', { port: Number(process.env.PORT || 3000), stage: config.stage() }))
+  const server = app.listen(process.env.PORT || 3000, () => {
+    log.info('listening', { port: Number(process.env.PORT || 3000), stage: config.stage() })
+    warm().catch((e) => log.warn('warm-up', { error: e }))
+  })
   const stop = (signal) => {
     log.info('shutdown', { signal })
     server.close(() => require('./db').close().finally(() => process.exit(0)))

@@ -106,8 +106,9 @@ test('where() writes field names as literals and values as parameters', () => {
   assert.match(sql, /\(doc->>'expires'\)::timestamptz > \$2::timestamptz/)
   assert.match(sql, /doc->>'party' = \$3/)
   assert.match(sql, /\$4::jsonb @> jsonb_build_array\(doc->'status'\)/)
-  assert.match(sql, /doc @> \$5::jsonb/)
-  assert.deepEqual(JSON.parse(params[4]), { token: 'abc', party: 2 })
+  assert.match(sql, /doc->>'status' = ANY\(\$5::text\[\]\)/)
+  assert.match(sql, /doc @> \$6::jsonb/)
+  assert.deepEqual(JSON.parse(params[5]), { token: 'abc', party: 2 })
   assert.ok(!sql.includes('abc'))
 })
 test('where() refuses field names that are not plain identifiers', () => {

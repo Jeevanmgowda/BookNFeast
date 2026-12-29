@@ -51,7 +51,7 @@ Estimates average the previous four matching weekdays. Room and restaurant estim
 
 ```sh
 npm test               # unit tests, then integration tests
-npm run test:features  # 102 feature checks over the API
+npm run test:features  # 105 feature checks over the API
 npm run test:browser   # integration plus browser tests
 npm run test:all       # everything CI runs
 npm run audit          # known vulnerabilities in production dependencies

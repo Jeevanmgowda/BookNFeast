@@ -118,6 +118,25 @@ These are measured locally. A TCP proxy added 5 ms each way between the app and 
 
 Production numbers will differ with Neon's region and cold starts. The live site scored 100 for mobile Lighthouse performance before this work. Re-measure it after deploying.
 
+### Update, 29 December 2026: distance to the database
+
+Render's logs showed `/api/public` at 231 ms on an open database connection but about 1,600 ms on a new one, and the pool closed connections after 10 idle seconds. Each database round trip costs about 230 ms, so the server and the database are far apart. The app now keeps connections open, reads related lists in one round trip (`db.batch`), saves a booking's new rows together (`db.insertAll`) and keeps the public lists in memory until a room or dish changes.
+
+Measured locally through a proxy that adds 115 ms each way (single calls):
+
+| Request | Before | After |
+|---|---|---|
+| `GET /api/public`, after 12 idle seconds | 705 ms | 3 ms |
+| `GET /api/session`, signed out | 241 ms | 3 ms |
+| `GET /api/state`, after 12 idle seconds | 1,647 ms | 251 ms |
+| `GET /api/session`, signed in | 940 ms | 249 ms |
+| `POST /api/login` | 2,183 ms | 1,418 ms |
+| `POST /api/options` | 934 ms | 703 ms |
+| `POST /api/preview` | 1,165 ms | 932 ms |
+| `POST /api/confirm` | 3,248 ms | 2,323 ms |
+
+What remains is distance. Putting the database and the server in the same region would cut every remaining round trip to a few milliseconds.
+
 ## 6. Environment variables
 
 | Variable | Required | Notes |

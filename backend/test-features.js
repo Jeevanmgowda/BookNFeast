@@ -267,6 +267,37 @@ test('failed sign-ins lock the username from that address', async () => {
   await db.collection('loginAttempts').deleteMany({ username: { $regex: '^lockme\\|' } })
 })
 
+test('page data stops at once when a session ends, is removed or changes', async () => {
+  // The server remembers which account a cookie belonged to; the session row must still decide.
+  const c = makeClient()
+  await c('login', { register: true, username: 'seen-guest', password: 'seen-password-1' })
+  const { user } = await c('state')
+  assert.equal((await c('session')).user.id, user.id)
+  await db.collection('sessions').updateMany({ id: user.id }, { $set: { username: 'seen-renamed' } })
+  assert.equal((await c('state')).user.username, 'seen-renamed')
+  await db.collection('sessions').updateMany({ id: user.id }, { $set: { expires: new Date(Date.now() - 1000) } })
+  await c('state', undefined, 401)
+  assert.deepEqual(await c('session'), { user: null })
+  await db.collection('sessions').updateMany({ id: user.id }, { $set: { expires: new Date(Date.now() + 60000) } })
+  await c('state')
+  await db.collection('sessions').deleteMany({ id: user.id })
+  await c('state', undefined, 401)
+  assert.deepEqual(await c('session'), { user: null })
+})
+
+test('batched reads return the same rows, in the same order, as single ones', async () => {
+  const finds = () => [
+    db.collection('bookings').find({ status: 'checked-out' }).sort({ checkIn: -1 }).limit(25),
+    db.collection('rooms').find({ capacity: { $gte: 3 } }, { projection: { _id: 0 } }),
+    db.collection('menuItems').find({ name: 'no such dish' }),
+    db.collection('sessions').find({}),
+  ]
+  const single = []
+  for (const f of finds()) single.push(await f.toArray())
+  assert.deepEqual(await db.batch(finds()), single)
+  assert.ok(single[0].length === 25 && single[3][0].expires instanceof Date)
+})
+
 test('deactivated staff cannot sign in', async () => {
   const c = makeClient()
   await admin('catalog', { collection: 'staff', username: 'tempdesk', password: 'tempdesk-pass-1', role: 'desk' })
@@ -395,6 +426,24 @@ test('a menu item can be added, hidden and shown', async () => {
   assert.ok(!(await (await fetch(root + '/api/public')).json()).menu.some((x) => x.name === 'Test Curry'))
   await admin('availability', { collection: 'menuItems', id: m.id, available: true })
   assert.ok((await (await fetch(root + '/api/public')).json()).menu.some((x) => x.name === 'Test Curry'))
+})
+
+test('the public list, kept in memory, shows price edits and new dishes at once', async () => {
+  const dish = async (name) => (await (await fetch(root + '/api/public')).json()).menu.find((x) => x.name === name)
+  assert.equal(await dish('Cache Curry'), undefined)
+  await admin('catalog', { collection: 'menuItems', name: 'Cache Curry', category: 'Mains', price: 100 })
+  assert.equal((await dish('Cache Curry')).price, 100)
+  const m = (await admin('state')).menuItems.find((x) => x.name === 'Cache Curry')
+  await admin('catalog/edit', { collection: 'menuItems', id: m.id, price: 150 })
+  assert.equal((await dish('Cache Curry')).price, 150)
+  // A write inside a transaction counts once it commits; one that is rolled back changes nothing.
+  await db.client.withSession((s) => s.withTransaction(async () => {
+    await db.collection('menuItems').updateOne({ id: m.id }, { $set: { price: 175 } }, { session: s })
+    assert.equal((await dish('Cache Curry')).price, 150)
+  }))
+  assert.equal((await dish('Cache Curry')).price, 175)
+  await admin('catalog/delete', { collection: 'menuItems', id: m.id })
+  assert.equal(await dish('Cache Curry'), undefined)
 })
 
 test('a room with a booking cannot be deleted', async () => {

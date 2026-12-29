@@ -1,5 +1,5 @@
 const { Pool } = require('pg')
-const bcrypt = require('bcryptjs')
+const bcrypt = require('bcrypt')
 const { randomUUID } = require('crypto')
 require('dotenv').config({ path: require('path').join(__dirname, '.env') })
 
@@ -12,7 +12,16 @@ function connect() {
   if (!pool) {
     // Small pool per instance: on Vercel each function instance has its own, so the total stays
     // within Neon's limits; use Neon's pooled (-pooler) address in production.
-    pool = new Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 5000, idleTimeoutMillis: 10000 })
+    // Opening a connection takes about six round trips (TCP, TLS, sign-in): over a second when the
+    // database is in another region. A long-running server therefore keeps its connections for ten
+    // minutes, and two of them for good; keep-alive packets notice a dead one. Idle connections do
+    // not stop Neon from scaling to zero. Vercel freezes idle instances, so there they close soon.
+    pool = new Pool({
+      connectionString: url,
+      max: 5,
+      connectionTimeoutMillis: 5000,
+      ...(process.env.VERCEL ? { idleTimeoutMillis: 10000 } : { idleTimeoutMillis: 600000, min: 2, keepAlive: true, keepAliveInitialDelayMillis: 30000 }),
+    })
     pool.on('error', (error) => console.error('Unexpected error on idle PostgreSQL client:', error))
   }
   return pool
@@ -60,7 +69,11 @@ function where(filter = {}, params) {
     if (k === '_id') parts.push('_id = ' + add(v))
     else if (v && typeof v === 'object' && !(v instanceof Date) && !Array.isArray(v))
       for (const [op, x] of Object.entries(v)) {
-        if (op === '$in') parts.push(add(JSON.stringify(x)) + '::jsonb @> jsonb_build_array(' + field(k).replace('->>', '->') + ')')
+        if (op === '$in') {
+          parts.push(add(JSON.stringify(x)) + '::jsonb @> jsonb_build_array(' + field(k).replace('->>', '->') + ')')
+          // As below: the text comparison lets an index answer, the containment test keeps the exact match.
+          if (x.every((i) => typeof i === 'string')) parts.push(field(k) + ' = ANY(' + add(x) + '::text[])')
+        }
         else if (op === '$regex') parts.push(field(k) + ' ~ ' + add(x))
         else if (op === '$ne') parts.push(field(k) + ' IS DISTINCT FROM ' + add(String(x)))
         else if (ops[op]) {
@@ -87,12 +100,24 @@ function read(row, projection) {
   if (typeof doc.expires === 'string') doc.expires = new Date(doc.expires)
   return doc
 }
+// Counts the writes this process made to each table, so a cached read can tell that it is out of
+// date (see /api/public in server.js). A write inside a transaction counts again once it commits.
+const writes = {}
+const wrote = (name, session) => {
+  writes[name] = (writes[name] || 0) + 1
+  session?.wrote?.add(name)
+}
 function database(schema) {
   function collection(name) {
     const table = quote(schema) + '.' + quote(name)
     const select = (opts, sql, filter, tail = '') => {
       const params = []
       return run(opts.session, sql + ' WHERE ' + where(filter, params) + tail, params)
+    }
+    const write = async (session, sql, params) => {
+      const r = await run(session, sql, params)
+      wrote(name, session)
+      return r
     }
     return {
       find(filter, opts = {}) {
@@ -110,9 +135,12 @@ function database(schema) {
             limit = Number(n) || 0
             return this
           },
+          projection: opts.projection,
+          // The SQL of this query; its values are added to params. Used here and by batch().
+          sql: (params) => `SELECT _id, doc FROM ${table} WHERE ${where(filter, params)} ORDER BY ${order}${limit ? ' LIMIT ' + limit : ''}`,
           async toArray() {
-            const tail = ' ORDER BY ' + order + (limit ? ' LIMIT ' + limit : '')
-            const { rows } = await select(opts, `SELECT _id, doc FROM ${table}`, filter, tail)
+            const params = []
+            const { rows } = await run(opts.session, this.sql(params), params)
             return rows.map((r) => read(r, opts.projection))
           },
         }
@@ -127,14 +155,14 @@ function database(schema) {
       },
       async insertOne(row, opts = {}) {
         const { _id, ...doc } = row
-        const { rows } = await run(opts.session, `INSERT INTO ${table} (doc) VALUES ($1::jsonb) RETURNING _id`, [
+        const { rows } = await write(opts.session, `INSERT INTO ${table} (doc) VALUES ($1::jsonb) RETURNING _id`, [
           JSON.stringify(doc),
         ])
         return { insertedId: rows[0]._id }
       },
       async insertMany(items, opts = {}) {
         const sql = `INSERT INTO ${table} (doc) SELECT value FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY ORDER BY ordinality`
-        await run(opts.session, sql, [JSON.stringify(items)])
+        await write(opts.session, sql, [JSON.stringify(items)])
       },
       async updateOne(filter, update, opts = {}) {
         if (Object.keys(update).some((k) => k !== '$set')) throw Error('Only $set updates are supported')
@@ -142,21 +170,22 @@ function database(schema) {
         const cond = where(filter, params)
         // The outer filter is rechecked after waiting on a row lock, which keeps conditional updates safe.
         const sql = `UPDATE ${table} SET doc = doc || $1::jsonb WHERE ${cond} AND _id = (SELECT _id FROM ${table} WHERE ${cond} LIMIT 1)`
-        return { matchedCount: (await run(opts.session, sql, params)).count }
+        return { matchedCount: (await write(opts.session, sql, params)).count }
       },
       async updateMany(filter, update, opts = {}) {
         if (Object.keys(update).some((k) => k !== '$set')) throw Error('Only $set updates are supported')
         const params = [JSON.stringify(update.$set)]
-        return { matchedCount: (await run(opts.session, `UPDATE ${table} SET doc = doc || $1::jsonb WHERE ${where(filter, params)}`, params)).count }
+        return { matchedCount: (await write(opts.session, `UPDATE ${table} SET doc = doc || $1::jsonb WHERE ${where(filter, params)}`, params)).count }
       },
       async deleteOne(filter, opts = {}) {
         const params = []
         const cond = where(filter, params)
         const sql = `DELETE FROM ${table} WHERE ${cond} AND _id = (SELECT _id FROM ${table} WHERE ${cond} LIMIT 1)`
-        await run(opts.session, sql, params)
+        await write(opts.session, sql, params)
       },
       async deleteMany(filter, opts = {}) {
-        await select(opts, `DELETE FROM ${table}`, filter)
+        const params = []
+        await write(opts.session, `DELETE FROM ${table} WHERE ${where(filter, params)}`, params)
       },
       async indexExists(index) {
         const { rows } = await run(null, 'SELECT to_regclass($1) IS NOT NULL AS ok', [
@@ -170,24 +199,44 @@ function database(schema) {
     async withSession(fn) {
       const conn = await connect().connect()
       try {
-        return await fn({
+        const session = {
           client: conn,
+          wrote: new Set(),
           async withTransaction(work) {
             await conn.query('BEGIN')
             try {
               const result = await work()
               await conn.query('COMMIT')
+              for (const name of session.wrote) wrote(name)
               return result
             } catch (e) {
               await conn.query('ROLLBACK')
               throw e
             }
           },
-        })
+        }
+        return await fn(session)
       } finally {
         conn.release()
       }
     },
+  }
+  // Runs several find() queries in one round trip and returns their rows in the same order. Each
+  // query becomes one JSON column, so values and row order are the same as with toArray().
+  async function batch(finds, opts = {}) {
+    const params = []
+    const columns = finds.map((f, i) => `(SELECT json_agg(json_build_array(q._id::text, q.doc)) FROM (${f.sql(params)}) q) AS r${i}`)
+    const { rows } = await run(opts.session, 'SELECT ' + columns.join(', '), params)
+    return finds.map((f, i) => (rows[0]['r' + i] || []).map(([_id, doc]) => read({ _id, doc }, f.projection)))
+  }
+  // Inserts rows into several collections in one round trip: [[collection, row], ...]. All or none.
+  async function insertAll(items, opts = {}) {
+    const byName = {}
+    for (const [name, row] of items) (byName[name] ||= []).push(row)
+    const names = Object.keys(byName)
+    const parts = names.map((name, i) => `i${i} AS (INSERT INTO ${quote(schema)}.${quote(name)} (doc) SELECT value FROM jsonb_array_elements($${i + 1}::jsonb) WITH ORDINALITY ORDER BY ordinality)`)
+    await run(opts.session, `WITH ${parts.join(', ')} SELECT 1`, names.map((name) => JSON.stringify(byName[name])))
+    for (const name of names) wrote(name, opts.session)
   }
   // Which database this deployment is connected to, as a short one-way hash: on Neon the branch's
   // timeline id (each branch has its own), elsewhere the cluster's system identifier. Lets anyone
@@ -199,7 +248,9 @@ function database(schema) {
     const { timeline, cluster } = rows[0]
     return { id: require('crypto').createHash('sha256').update(String(timeline || cluster)).digest('hex').slice(0, 10), source: timeline ? 'neon-timeline' : 'system-identifier' }
   }
-  return { collection, client, schema, fingerprint, command: () => run(null, 'SELECT 1') }
+  // Changes whenever this process writes to one of the named tables.
+  const version = (...names) => names.map((n) => writes[n] || 0).join('.')
+  return { collection, batch, insertAll, version, client, schema, fingerprint, command: () => run(null, 'SELECT 1') }
 }
 // Schema name kept from the old live/demo split so existing data stays put.
 async function getDb() {

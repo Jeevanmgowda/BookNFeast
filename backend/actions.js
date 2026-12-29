@@ -34,14 +34,13 @@ async function options(db, p, s) {
   check(p.kind === 'dinner' || (n >= 1 && n <= 60), 'Choose a stay of 1–60 nights')
   const nights = days(start, n),
     hours = windows(start)
-  const rooms = await db
-    .collection('rooms')
-    .find({ status: 'available', capacity: { $gte: party } }, { session: s })
-    .toArray()
-  const tables = await db
-    .collection('tables')
-    .find({ status: { $in: ['available', 'occupied'] }, capacity: { $gte: party } }, { session: s })
-    .toArray()
+  const [rooms, tables] = await db.batch(
+    [
+      db.collection('rooms').find({ status: 'available', capacity: { $gte: party } }),
+      db.collection('tables').find({ status: { $in: ['available', 'occupied'] }, capacity: { $gte: party } }),
+    ],
+    { session: s },
+  )
   const slots = rooms
     .flatMap((r) => nights.map((d) => r.id + ':' + d))
     .concat(tables.flatMap((t) => hours.map((h) => t.id + ':' + start + 'T' + h)))
@@ -121,9 +120,11 @@ async function prepare(db, user, p, s) {
   const priced = async (list) => {
     check(Array.isArray(list) && list.length && list.length <= 50, 'Choose a dish')
     const items = []
-    for (const i of list) {
-      const m = await get('menuItems', i.menuId)
-      check(m.available, conflict, 409)
+    const ids = list.map((i) => clean(i.menuId))
+    const menu = new Map((await db.collection('menuItems').find({ id: { $in: ids } }, { session: s }).toArray()).map((m) => [m.id, m]))
+    for (const [n, i] of list.entries()) {
+      const m = menu.get(ids[n])
+      check(m?.available, conflict, 409)
       items.push({ menuId: m.id, name: m.name, qty: number(i.qty), price: m.price })
     }
     const subtotal = items.reduce((a, i) => a + i.qty * i.price, 0),
@@ -224,7 +225,10 @@ async function save(db, user, draft, s) {
   const { kind, data, slots } = draft.preview,
     id = draft.id,
     createdAt = now()
-  const insert = (c, row) => db.collection(c).insertOne({ ...row }, { session: s })
+  // New rows are collected and saved together at the end, in one round trip: the locks taken by
+  // the updates are held for less time.
+  const rows = []
+  const insert = (c, row) => rows.push([c, row])
   const update = async (c, query, patch) => {
     const r = await db.collection(c).updateOne(query, { $set: patch }, { session: s })
     check(r.matchedCount, conflict, 409)
@@ -234,13 +238,10 @@ async function save(db, user, draft, s) {
     if (data.roomId) await update('rooms', { id: data.roomId, status: 'available' }, { lastBooking: id })
     // Same for tables: this row lock orders the booking against a switch into maintenance.
     if (data.tableId) await update('tables', { id: data.tableId, status: { $ne: 'maintenance' } }, { lastBooking: id })
-    await db.collection('claims').insertMany(
-      slots.map((slot) => ({ slot, bookingId: id })),
-      { session: s },
-    )
-    await insert('bookings', { ...data, id, owner: user.id, createdAt, status: 'confirmed' })
+    for (const slot of slots) insert('claims', { slot, bookingId: id })
+    insert('bookings', { ...data, id, owner: user.id, createdAt, status: 'confirmed' })
     if (data.tableId)
-      await insert('reservations', {
+      insert('reservations', {
         id,
         tableId: data.tableId,
         date: data.checkIn,
@@ -256,9 +257,9 @@ async function save(db, user, draft, s) {
         .collection('bookings')
         .updateOne({ id: data.reservationId, kind: 'dinner' }, { $set: { status: 'seated' } }, { session: s })
     }
-    await insert('orders', { ...data, id, createdAt, status: 'active' })
+    insert('orders', { ...data, id, createdAt, status: 'active' })
   } else if (kind === 'guest-order') {
-    await insert('orders', { ...data, id, owner: user.id, createdAt, status: 'active' })
+    insert('orders', { ...data, id, owner: user.id, createdAt, status: 'active' })
   } else if (kind === 'complete') {
     await update('orders', { id: data.id, status: 'active' }, { status: 'completed', completedAt: createdAt })
     if (data.tableId) await update('tables', { id: data.tableId }, { status: 'available' })
@@ -287,7 +288,8 @@ async function save(db, user, draft, s) {
         .deleteMany({ bookingId: data.id, slot: { $regex: ':\\d{4}-\\d{2}-\\d{2}$' } }, { session: s })
   }
   const summary = data.guestName || (data.roomNumber ? 'Room ' + data.roomNumber : data.tableNumber ? 'Table ' + data.tableNumber : '')
-  await insert('activity', { id, kind, actor: user.id, actorName: user.username, summary, createdAt, outcome: 'approved' })
+  insert('activity', { id, kind, actor: user.id, actorName: user.username, summary, createdAt, outcome: 'approved' })
+  await db.insertAll(rows, { session: s })
   await update('drafts', { id }, { saved: true })
 }
 async function confirm(db, user, id) {

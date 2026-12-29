@@ -4,24 +4,22 @@ const WINDOW = 90
 const {check,clean,number}=require('./actions')
 const {insights}=require('./insights')
 const identity=({id,role,username})=>({id,role,username})
-async function state({ user, db }) {
+// Everything a signed-in page shows. `session` is an optional query for the caller's session row:
+// it runs in the same round trip, and state() returns null when it finds nothing or when the
+// account no longer matches `user` (server.js then starts over from the current session).
+async function state({ user, db }, session) {
   const role = user.role,
     manager = role === 'manager',
     guest = role === 'guest'
   const data = { user: identity(user), today: today() }
-  // Each list is one query; they do not depend on each other, so they run in parallel (one
-  // round trip to the database instead of up to eleven).
+  // Each list is one query; they do not depend on each other, so they go to the database together
+  // (one round trip instead of up to eleven).
   const reads = []
   const read = (name, filter = {}, limit = 0) =>
-    reads.push(
-      db
-        .collection(name)
-        .find(filter, { projection: { _id: 0 } })
-        .sort({ createdAt: -1 })
-        .limit(limit)
-        .toArray()
-        .then((rows) => (data[name] = rows)),
-    )
+    reads.push([
+      db.collection(name).find(filter, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(limit),
+      (rows) => (data[name] = rows),
+    ])
   const since = add(today(), -WINDOW)
   data.since = since
   read('menuItems', guest ? { available: true } : {})
@@ -32,13 +30,7 @@ async function state({ user, db }) {
     read('tables')
     read('reservations', { date: { $gte: since } })
     if (role === 'service')
-      reads.push(
-        db
-          .collection('bookings')
-          .find({ kind: 'dinner', checkIn: { $gte: since } }, { projection: { _id: 0 } })
-          .toArray()
-          .then((rows) => (data.bookings = rows)),
-      )
+      reads.push([db.collection('bookings').find({ kind: 'dinner', checkIn: { $gte: since } }, { projection: { _id: 0 } }), (rows) => (data.bookings = rows)])
     if (role !== 'service') {
       read('rooms')
       read('guests')
@@ -46,13 +38,7 @@ async function state({ user, db }) {
     if (role !== 'desk') {
       read('orders', { createdAt: { $gte: since } })
       // Open bills stay visible however old they are.
-      reads.push(
-        db
-          .collection('orders')
-          .find({ status: 'active', createdAt: { $lt: since } }, { projection: { _id: 0 } })
-          .toArray()
-          .then((rows) => (old = rows)),
-      )
+      reads.push([db.collection('orders').find({ status: 'active', createdAt: { $lt: since } }, { projection: { _id: 0 } }), (rows) => (old = rows)])
     }
   }
   if (manager) {
@@ -60,14 +46,13 @@ async function state({ user, db }) {
     read('activity', {}, 20)
   }
   // Whether this account uses two-step sign-in, for the Settings page; never the secret itself.
-  reads.push(
-    db
-      .collection('users')
-      .findOne({ id: user.id })
-      .then((u) => (data.user.twoFactor = !!u?.totp)),
-  )
+  reads.push([db.collection('users').find({ id: user.id }).limit(1), ([u]) => (data.user.twoFactor = !!u?.totp)])
+  let current = user
+  if (session) reads.push([session.limit(1), ([row]) => (current = row)])
   data.twoFactorAvailable = require('./totp').available()
-  await Promise.all(reads)
+  const results = await db.batch(reads.map(([find]) => find))
+  reads.forEach(([, done], i) => done(results[i]))
+  if (!current || ['id', 'role', 'username'].some((k) => current[k] !== user[k])) return null
   if (old.length) data.orders.push(...old)
   if (manager) data.report = insights(data)
   return data

@@ -64,10 +64,10 @@ async function search({ db, user, body: p }) {
   const needle = q.slice(0, 60)
   const groups = {}
   let total = 0
-  for (const [name, src] of Object.entries(sources)) {
-    if (!src.roles.includes(user.role)) continue
-    const rows = await db.collection(name).find({}).toArray()
-    const hits = rows.filter((r) => matches(r, src.fields, needle)).slice(0, LIMIT)
+  const visible = Object.entries(sources).filter(([, src]) => src.roles.includes(user.role))
+  const lists = visible.length ? await db.batch(visible.map(([name]) => db.collection(name).find({}))) : []
+  for (const [i, [name, src]] of visible.entries()) {
+    const hits = lists[i].filter((r) => matches(r, src.fields, needle)).slice(0, LIMIT)
     if (!hits.length) continue
     groups[name] = hits.map((r) => ({ id: r.id, label: src.label(r), detail: src.detail(r) }))
     total += hits.length
